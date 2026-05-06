@@ -8,7 +8,7 @@ app = FastAPI(title="NBA Stats API", description="API para la app de estadístic
 # CORS config to allow frontend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
