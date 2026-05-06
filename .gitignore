@@ -33,3 +33,6 @@ Thumbs.db
 
 # Backend tests
 backend/test_api*.py
+
+# Documentation
+agent.md
