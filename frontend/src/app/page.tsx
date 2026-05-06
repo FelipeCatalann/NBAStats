@@ -20,7 +20,8 @@ export default function Home() {
     // Fetch Top 5 Leaders on mount
     const fetchLeaders = async () => {
       try {
-        const res = await fetch('http://localhost:8000/api/leaders');
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+        const res = await fetch(`${apiUrl}/api/leaders`);
         if (res.ok) {
           const data = await res.json();
           setLeaders(data.leaders);
@@ -40,7 +41,8 @@ export default function Home() {
     const fetchPlayerStats = async () => {
       setIsLoadingStats(true);
       try {
-        const res = await fetch(`http://localhost:8000/api/players/${selectedPlayer.id}/last10`);
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+        const res = await fetch(`${apiUrl}/api/players/${selectedPlayer.id}/last10`);
         if (res.ok) {
           const data = await res.json();
           setPlayerStats(data.games);

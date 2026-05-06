@@ -28,7 +28,8 @@ export default function PlayerSearch({ onSelectPlayer }: PlayerSearchProps) {
       
       setIsSearching(true);
       try {
-        const res = await fetch(`http://localhost:8000/api/players/search?q=${query}`);
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+        const res = await fetch(`${apiUrl}/api/players/search?q=${query}`);
         if (res.ok) {
           const data = await res.json();
           setResults(data.results);
