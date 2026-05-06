@@ -201,7 +201,7 @@ export default function Home() {
                       <p className="text-3xl font-black mt-1">{statsAvg.avg}</p>
                   </div>
                   <div className="bg-card border border-border rounded-xl p-5">
-                      <p className="text-sm text-muted-foreground">Hit Rate Últimos 10 (>{line})</p>
+                      <p className="text-sm text-muted-foreground">Hit Rate Últimos 10 (&gt;{line})</p>
                       <p className="text-3xl font-black text-hit mt-1">{statsAvg.hitRate}%</p>
                   </div>
                 </div>
