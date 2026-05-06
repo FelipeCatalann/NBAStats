@@ -55,7 +55,7 @@ export default function PlayerSearch({ onSelectPlayer }: PlayerSearchProps) {
         <Search className="absolute left-3 text-muted-foreground w-5 h-5" />
         <input
           type="text"
-          placeholder="Buscar jugador (ej. LeBron James)..."
+          placeholder="Buscar jugador (ej. WEMBACABRA, PADREJames, Divingoat)..."
           className="w-full bg-card border border-border rounded-full py-3 pl-10 pr-4 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-hit focus:border-transparent transition-all"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
