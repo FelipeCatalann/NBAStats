@@ -28,6 +28,10 @@ app.add_middleware(
 # API Key Middleware
 @app.middleware("http")
 async def verify_api_key_middleware(request: Request, call_next):
+    # Let OPTIONS requests through for CORS preflight
+    if request.method == "OPTIONS":
+        return await call_next(request)
+        
     # Only protect /api routes, excluding health check
     if request.url.path.startswith("/api/") and request.url.path != "/api/health":
         expected_key = os.getenv("API_SECRET_KEY")
