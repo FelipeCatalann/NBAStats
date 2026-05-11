@@ -21,6 +21,7 @@ export default function Home() {
     const fetchLeaders = async () => {
       try {
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+        console.log("Using API:", apiUrl);
         const apiKey = process.env.NEXT_PUBLIC_API_SECRET || '';
         const res = await fetch(`${apiUrl}/api/leaders`, {
           headers: { 'x-api-key': apiKey }
