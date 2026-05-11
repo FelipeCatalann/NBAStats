@@ -25,24 +25,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# API Key Middleware
-@app.middleware("http")
-async def verify_api_key_middleware(request: Request, call_next):
-    # Let OPTIONS requests through for CORS preflight
-    if request.method == "OPTIONS":
-        return await call_next(request)
-        
-    # Only protect /api routes, excluding health check
-    if request.url.path.startswith("/api/") and request.url.path != "/api/health":
-        expected_key = os.getenv("API_SECRET_KEY")
-        # Only enforce if the environment variable is set
-        if expected_key:
-            api_key = request.headers.get("x-api-key")
-            if api_key != expected_key:
-                return JSONResponse(status_code=403, content={"detail": "Not authenticated or invalid API Key"})
-    
-    response = await call_next(request)
-    return response
+
 
 @app.get("/")
 def read_root():
