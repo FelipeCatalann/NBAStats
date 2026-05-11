@@ -1,18 +1,44 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
+import os
 from services import nba_service
 
-app = FastAPI(title="NBA Stats API", description="API para la app de estadísticas de la NBA (Clon prop.cash)", version="1.0.0")
+# Hide docs in production
+environment = os.getenv("ENVIRONMENT", "development")
+app = FastAPI(
+    title="NBA Stats API", 
+    description="API para la app de estadísticas de la NBA (Clon prop.cash)", 
+    version="1.0.0",
+    docs_url=None if environment == "production" else "/docs",
+    redoc_url=None if environment == "production" else "/redoc"
+)
 
 # CORS config to allow frontend
+frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[frontend_url],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# API Key Middleware
+@app.middleware("http")
+async def verify_api_key_middleware(request: Request, call_next):
+    # Only protect /api routes, excluding health check
+    if request.url.path.startswith("/api/") and request.url.path != "/api/health":
+        expected_key = os.getenv("API_SECRET_KEY")
+        # Only enforce if the environment variable is set
+        if expected_key:
+            api_key = request.headers.get("x-api-key")
+            if api_key != expected_key:
+                return JSONResponse(status_code=403, content={"detail": "Not authenticated or invalid API Key"})
+    
+    response = await call_next(request)
+    return response
 
 @app.get("/")
 def read_root():

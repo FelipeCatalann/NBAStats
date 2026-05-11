@@ -21,7 +21,10 @@ export default function Home() {
     const fetchLeaders = async () => {
       try {
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-        const res = await fetch(`${apiUrl}/api/leaders`);
+        const apiKey = process.env.NEXT_PUBLIC_API_SECRET || '';
+        const res = await fetch(`${apiUrl}/api/leaders`, {
+          headers: { 'x-api-key': apiKey }
+        });
         if (res.ok) {
           const data = await res.json();
           setLeaders(data.leaders);
@@ -42,7 +45,10 @@ export default function Home() {
       setIsLoadingStats(true);
       try {
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-        const res = await fetch(`${apiUrl}/api/players/${selectedPlayer.id}/last10`);
+        const apiKey = process.env.NEXT_PUBLIC_API_SECRET || '';
+        const res = await fetch(`${apiUrl}/api/players/${selectedPlayer.id}/last10`, {
+          headers: { 'x-api-key': apiKey }
+        });
         if (res.ok) {
           const data = await res.json();
           setPlayerStats(data.games);
