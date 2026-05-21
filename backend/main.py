@@ -1,6 +1,8 @@
 from fastapi import FastAPI, HTTPException, Request, Query
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
 import uvicorn
 import os
 import time
@@ -19,10 +21,16 @@ app = FastAPI(
     redoc_url=None if environment == "production" else "/redoc"
 )
 
-# CORS config to allow frontend
+# Rate limiter
+limiter = Limiter(key_func=get_remote_address)
+app.state.limiter = limiter
+app.add_exception_handler(429, _rate_limit_exceeded_handler)
+
+# CORS config — restringido al frontend en producción
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[FRONTEND_URL],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -50,19 +58,22 @@ def health_check():
     return {"status": "ok", "supabase": db.is_available()}
 
 @app.get("/api/players/search")
-def search_players(q: str):
+@limiter.limit("30/minute")
+def search_players(request: Request, q: str):
     if not q or len(q) < 3:
         raise HTTPException(status_code=400, detail="Search query must be at least 3 characters")
     players = nba_service.search_players(q)
     return {"results": players}
 
 @app.get("/api/leaders")
-def get_leaders():
+@limiter.limit("60/minute")
+def get_leaders(request: Request):
     leaders = nba_service.get_top_5_leaders()
     return {"leaders": leaders}
 
 @app.get("/api/players/{player_id}/games")
-def get_player_games(player_id: int, limit: int = 30):
+@limiter.limit("60/minute")
+def get_player_games(request: Request, player_id: int, limit: int = 30):
     if db.is_available():
         games = db.get_game_logs(player_id, limit=limit)
         if games:
@@ -74,7 +85,8 @@ def get_player_games(player_id: int, limit: int = 30):
     return {"games": games, "source": "nba_api"}
 
 @app.get("/api/players/{player_id}/last10")
-def get_last_10(player_id: int):
+@limiter.limit("60/minute")
+def get_last_10(request: Request, player_id: int):
     if db.is_available():
         games = db.get_game_logs(player_id, limit=30)
         if games:
@@ -90,7 +102,9 @@ trending_cache = {}
 TRENDING_CACHE_TTL = 300  # 5 minutos
 
 @app.get("/api/trending")
+@limiter.limit("30/minute")
 def get_trending(
+    request: Request,
     stat: str = Query('pts', description="Estadística (pts, reb, ast, stl, blk, fg3m, tov, etc.)"),
     sample: int = Query(10, description="Cantidad de partidos recientes a evaluar"),
     limit: int = Query(10, description="Cantidad de jugadores a retornar")
@@ -121,5 +135,6 @@ def get_trending(
     return {"trending": trending, "source": "nba_api"}
 
 if __name__ == "__main__":
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+    reload_enabled = os.getenv("ENVIRONMENT") != "production"
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=reload_enabled)
 

@@ -46,7 +46,11 @@ MOCK_TRENDING = [
 
 @pytest.fixture(autouse=True)
 def mock_all_external(monkeypatch):
-    """Mock all external dependencies (NBA API, Supabase)"""
+    """Mock all external dependencies (NBA API, Supabase) and disable rate limiting"""
+    # Disable rate limiting in tests
+    import slowapi
+    monkeypatch.setattr(slowapi.Limiter, "limit", lambda self, limit_value: lambda f: f)
+
     # Mock database
     import database as db
     monkeypatch.setattr(db, "is_available", lambda: False)

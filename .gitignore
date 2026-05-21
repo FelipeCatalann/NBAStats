@@ -44,3 +44,4 @@ backend/test_*.py
 
 # Documentation
 agent.md
+docs/guides/local-setup.md
