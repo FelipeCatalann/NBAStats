@@ -15,7 +15,7 @@ Abrir **Terminal 1** (Windows PowerShell):
 
 ```powershell
 cd C:\Users\fecat\dev\ProyectoNbaStats
-$env:SUPABASE_DB_URL="postgresql://postgres.yslfhtsxsaburudtnpfg:[PASSWORD]@aws-1-sa-east-1.pooler.supabase.com:6543/postgres"
+$env:SUPABASE_DB_URL="postgresql://postgres.TU_PROJECT_ID:[PASSWORD]@aws-1-sa-east-1.pooler.supabase.com:6543/postgres"
 cd backend
 venv\Scripts\python -m uvicorn main:app --host 0.0.0.0 --port 8000
 ```
