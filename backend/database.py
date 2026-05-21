@@ -148,6 +148,39 @@ def get_game_logs(player_id, limit=30):
         return None
 
 
+def get_game_logs_batch(player_ids, limit=30):
+    """Obtiene game logs para múltiples jugadores en una sola consulta."""
+    if not pool or not player_ids:
+        return {}
+    try:
+        with get_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    SELECT * FROM (
+                        SELECT *, ROW_NUMBER() OVER (
+                            PARTITION BY player_id ORDER BY game_date DESC
+                        ) as rn
+                        FROM game_logs
+                        WHERE player_id = ANY(%s)
+                    ) sub WHERE rn <= %s
+                """, (list(player_ids), limit))
+                rows = cur.fetchall()
+                if not rows:
+                    return {}
+                cols = [desc[0] for desc in cur.description]
+                result = {pid: [] for pid in player_ids}
+                for row in rows:
+                    game = dict(zip(cols, row))
+                    game["home"] = bool(game["home"])
+                    pid = game.pop("player_id")
+                    game.pop("rn", None)
+                    result[pid].append(game)
+                return result
+    except Exception as e:
+        print(f"[DB] Error getting game logs batch: {e}")
+        return {}
+
+
 def set_trending_cache(cache_key, data, ttl_minutes=15):
     if not pool:
         return

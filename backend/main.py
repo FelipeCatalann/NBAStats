@@ -107,9 +107,11 @@ def get_trending_from_supabase(stat, sample, limit):
         if not leaders:
             print(f"[Trending] No league leaders for {stat}", flush=True)
             return None
-        result = nba_service.compute_trending_from_data(leaders, stat, sample, limit)
-        if not result:
-            print(f"[Trending] compute_trending_from_data empty for {stat}", flush=True)
+        player_ids = [p["player_id"] for p in leaders]
+        games_by_player = db.get_game_logs_batch(player_ids, limit=sample)
+        result = nba_service.compute_trending_from_data(
+            leaders, stat, sample, limit, games_by_player=games_by_player
+        )
         return result
     except Exception as e:
         print(f"[Trending] Error in get_trending_from_supabase: {e}", flush=True)
