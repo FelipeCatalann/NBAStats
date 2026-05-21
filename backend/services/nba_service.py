@@ -217,8 +217,7 @@ def get_league_leaders_for_stat(stat='pts', limit=30):
         return []
 
 
-def compute_trending_from_data(leaders, stat='pts', sample=10, limit=10):
-    """Calcula trending desde datos ya guardados en Supabase (para el worker)"""
+def compute_trending_from_data(leaders, stat='pts', sample=10, limit=10, games_by_player=None):
     import database as db
 
     is_under = stat == 'tov'
@@ -229,7 +228,10 @@ def compute_trending_from_data(leaders, stat='pts', sample=10, limit=10):
             player_id = player["player_id"]
             season_avg = player["season_avg"]
 
-            games = db.get_game_logs(player_id, limit=sample)
+            if games_by_player is not None:
+                games = games_by_player.get(player_id, [])
+            else:
+                games = db.get_game_logs(player_id, limit=sample)
             if not games or len(games) < 3:
                 continue
 
