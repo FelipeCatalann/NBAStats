@@ -128,22 +128,23 @@ def get_trending(
     cache_key = f"{stat}_{sample}_{limit}"
     now = time.time()
 
+    # Step 1: cache en memoria (más rápido: <1ms)
+    cached = trending_cache.get(cache_key)
+    if cached and (now - cached['timestamp']) < TRENDING_CACHE_TTL:
+        return {"trending": cached['data'], "source": "memory_cache"}
+
     if db.is_available():
-        # Step 1: trending_cache precomputado (más rápido: ~20ms)
+        # Step 2: trending_cache precomputado en DB (~500ms)
         data = db.get_trending_from_db(stat, sample, limit)
         if data:
+            trending_cache[cache_key] = {'data': data, 'timestamp': now}
             return {"trending": data, "source": "trending_cache"}
 
-        # Step 2: compute desde Supabase sobre la marcha
+        # Step 3: compute desde Supabase sobre la marcha (~3-4s)
         data = get_trending_from_supabase(stat, sample, limit)
         if data:
             trending_cache[cache_key] = {'data': data, 'timestamp': now}
             return {"trending": data, "source": "supabase_computed"}
-
-    # Step 3: cache en memoria
-    cached = trending_cache.get(cache_key)
-    if cached and (now - cached['timestamp']) < TRENDING_CACHE_TTL:
-        return {"trending": cached['data'], "source": "memory_cache"}
 
     # Step 4: NBA API directa (lento: ~6s, último recurso)
     trending = nba_service.get_trending_for_stat(stat=stat, sample=sample, limit=limit)

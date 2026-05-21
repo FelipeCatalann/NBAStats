@@ -46,10 +46,12 @@ def test_trending_source_is_nba_api_when_no_supabase(client, monkeypatch):
 
 
 def test_trending_from_supabase_computed_when_cache_miss(client, monkeypatch):
+    import main
     import database as db
     import services.nba_service as nba_service
     from tests.conftest import MOCK_TRENDING
 
+    monkeypatch.setattr(main, "trending_cache", {})
     monkeypatch.setattr(db, "is_available", lambda: True)
     monkeypatch.setattr(db, "get_trending_from_db", lambda *a, **kw: None)
     monkeypatch.setattr(db, "get_league_leaders", lambda *a, **kw: [
