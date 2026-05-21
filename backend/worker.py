@@ -62,7 +62,7 @@ def refresh_all():
             try:
                 trending = nba_service.compute_trending_from_data(leaders, stat, sample, TRENDING_LIMIT)
                 if trending:
-                    db.set_trending_cache(f"{stat}_{sample}_{TRENDING_LIMIT}", trending, ttl_minutes=15)
+                    db.set_trending_cache(f"{stat}_{sample}_{TRENDING_LIMIT}", trending, ttl_minutes=360)
             except Exception as e:
                 print(f"[Worker] Error trending {stat}_{sample}: {e}", flush=True)
 
