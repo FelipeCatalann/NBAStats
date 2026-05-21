@@ -102,11 +102,18 @@ trending_cache = {}
 TRENDING_CACHE_TTL = 300  # 5 minutos
 
 def get_trending_from_supabase(stat, sample, limit):
-    """Computa trending desde league_leaders + game_logs en Supabase directamente."""
-    leaders = db.get_league_leaders(stat)
-    if not leaders:
+    try:
+        leaders = db.get_league_leaders(stat)
+        if not leaders:
+            print(f"[Trending] No league leaders for {stat}", flush=True)
+            return None
+        result = nba_service.compute_trending_from_data(leaders, stat, sample, limit)
+        if not result:
+            print(f"[Trending] compute_trending_from_data empty for {stat}", flush=True)
+        return result
+    except Exception as e:
+        print(f"[Trending] Error in get_trending_from_supabase: {e}", flush=True)
         return None
-    return nba_service.compute_trending_from_data(leaders, stat, sample, limit)
 
 @app.get("/api/trending")
 @limiter.limit("30/minute")
