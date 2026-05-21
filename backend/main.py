@@ -101,6 +101,13 @@ def get_last_10(request: Request, player_id: int):
 trending_cache = {}
 TRENDING_CACHE_TTL = 300  # 5 minutos
 
+def get_trending_from_supabase(stat, sample, limit):
+    """Computa trending desde league_leaders + game_logs en Supabase directamente."""
+    leaders = db.get_league_leaders(stat)
+    if not leaders:
+        return None
+    return nba_service.compute_trending_from_data(leaders, stat, sample, limit)
+
 @app.get("/api/trending")
 @limiter.limit("30/minute")
 def get_trending(
@@ -109,29 +116,35 @@ def get_trending(
     sample: int = Query(10, description="Cantidad de partidos recientes a evaluar"),
     limit: int = Query(10, description="Cantidad de jugadores a retornar")
 ):
-    # Si Supabase está disponible, leer desde ahí
     if db.is_available():
+        # Step 1: trending_cache precomputado (más rápido: ~20ms)
         data = db.get_trending_from_db(stat, sample, limit)
         if data:
-            return {"trending": data, "source": "supabase"}
+            return {"trending": data, "source": "trending_cache"}
 
-    # Fallback: cache en memoria + NBA API directa
+        # Step 2: compute desde Supabase sobre la marcha (~150ms)
+        data = get_trending_from_supabase(stat, sample, limit)
+        if data:
+            return {"trending": data, "source": "supabase_computed"}
+
+    # Step 3: cache en memoria (fallback sin Supabase)
     cache_key = f"{stat}_{sample}_{limit}"
     now = time.time()
-    
+
     cached = trending_cache.get(cache_key)
     if cached and (now - cached['timestamp']) < TRENDING_CACHE_TTL:
         return {"trending": cached['data'], "source": "memory_cache"}
-    
+
+    # Step 4: NBA API directa (lento: ~6s, último recurso)
     trending = nba_service.get_trending_for_stat(stat=stat, sample=sample, limit=limit)
     if not trending:
         raise HTTPException(status_code=404, detail="No se pudieron obtener datos de tendencias")
-    
+
     trending_cache[cache_key] = {
         'data': trending,
         'timestamp': now
     }
-    
+
     return {"trending": trending, "source": "nba_api"}
 
 if __name__ == "__main__":
