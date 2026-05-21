@@ -31,8 +31,15 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Backend tests
-backend/test_api*.py
+# Backend logs
+*.log
+
+# Coverage
+.coverage
+htmlcov/
+
+# Backend tests (temporales)
+backend/test_*.py
 
 # Documentation
 agent.md
