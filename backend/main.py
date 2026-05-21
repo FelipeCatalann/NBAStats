@@ -1,9 +1,15 @@
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Query
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
 import uvicorn
 import os
+import time
+import threading
 from services import nba_service
+import database as db
+from worker import worker_loop
 
 # Hide docs in production
 environment = os.getenv("ENVIRONMENT", "development")
@@ -15,15 +21,32 @@ app = FastAPI(
     redoc_url=None if environment == "production" else "/redoc"
 )
 
-# CORS config to allow frontend
+# Rate limiter
+limiter = Limiter(key_func=get_remote_address)
+app.state.limiter = limiter
+app.add_exception_handler(429, _rate_limit_exceeded_handler)
+
+# CORS config — restringido al frontend en producción
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[FRONTEND_URL],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+
+@app.on_event("startup")
+def startup():
+    db.init_pool()
+    if db.is_available():
+        db.migrate()
+        t = threading.Thread(target=worker_loop, daemon=True)
+        t.start()
+        print("[App] Worker thread started with Supabase", flush=True)
+    else:
+        print("[App] Supabase not configured, using direct NBA API", flush=True)
 
 
 @app.get("/")
@@ -32,27 +55,86 @@ def read_root():
 
 @app.get("/api/health")
 def health_check():
-    return {"status": "ok"}
+    return {"status": "ok", "supabase": db.is_available()}
 
 @app.get("/api/players/search")
-def search_players(q: str):
+@limiter.limit("30/minute")
+def search_players(request: Request, q: str):
     if not q or len(q) < 3:
         raise HTTPException(status_code=400, detail="Search query must be at least 3 characters")
     players = nba_service.search_players(q)
     return {"results": players}
 
 @app.get("/api/leaders")
-def get_leaders():
+@limiter.limit("60/minute")
+def get_leaders(request: Request):
     leaders = nba_service.get_top_5_leaders()
     return {"leaders": leaders}
 
-@app.get("/api/players/{player_id}/last10")
-def get_last_10(player_id: int):
-    games = nba_service.get_player_last_10_games(player_id)
+@app.get("/api/players/{player_id}/games")
+@limiter.limit("60/minute")
+def get_player_games(request: Request, player_id: int, limit: int = 30):
+    if db.is_available():
+        games = db.get_game_logs(player_id, limit=limit)
+        if games:
+            return {"games": games, "source": "supabase"}
+
+    games = nba_service.get_player_recent_games(player_id, limit=limit)
     if not games:
         raise HTTPException(status_code=404, detail="Gamelog not found or player has no recent games")
-    return {"games": games}
+    return {"games": games, "source": "nba_api"}
+
+@app.get("/api/players/{player_id}/last10")
+@limiter.limit("60/minute")
+def get_last_10(request: Request, player_id: int):
+    if db.is_available():
+        games = db.get_game_logs(player_id, limit=30)
+        if games:
+            return {"games": games, "source": "supabase"}
+
+    games = nba_service.get_player_recent_games(player_id, limit=30)
+    if not games:
+        raise HTTPException(status_code=404, detail="Gamelog not found or player has no recent games")
+    return {"games": games, "source": "nba_api"}
+
+# Cache simple en memoria como fallback (para cuando no hay Supabase)
+trending_cache = {}
+TRENDING_CACHE_TTL = 300  # 5 minutos
+
+@app.get("/api/trending")
+@limiter.limit("30/minute")
+def get_trending(
+    request: Request,
+    stat: str = Query('pts', description="Estadística (pts, reb, ast, stl, blk, fg3m, tov, etc.)"),
+    sample: int = Query(10, description="Cantidad de partidos recientes a evaluar"),
+    limit: int = Query(10, description="Cantidad de jugadores a retornar")
+):
+    # Si Supabase está disponible, leer desde ahí
+    if db.is_available():
+        data = db.get_trending_from_db(stat, sample, limit)
+        if data:
+            return {"trending": data, "source": "supabase"}
+
+    # Fallback: cache en memoria + NBA API directa
+    cache_key = f"{stat}_{sample}_{limit}"
+    now = time.time()
+    
+    cached = trending_cache.get(cache_key)
+    if cached and (now - cached['timestamp']) < TRENDING_CACHE_TTL:
+        return {"trending": cached['data'], "source": "memory_cache"}
+    
+    trending = nba_service.get_trending_for_stat(stat=stat, sample=sample, limit=limit)
+    if not trending:
+        raise HTTPException(status_code=404, detail="No se pudieron obtener datos de tendencias")
+    
+    trending_cache[cache_key] = {
+        'data': trending,
+        'timestamp': now
+    }
+    
+    return {"trending": trending, "source": "nba_api"}
 
 if __name__ == "__main__":
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+    reload_enabled = os.getenv("ENVIRONMENT") != "production"
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=reload_enabled)
 

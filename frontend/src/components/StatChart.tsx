@@ -7,15 +7,12 @@ interface GameStat {
   game_date: string;
   matchup: string;
   wl: string;
-  pts: number;
-  reb: number;
-  ast: number;
-  pra: number;
+  [key: string]: any;
 }
 
 interface StatChartProps {
   data: GameStat[];
-  statKey: 'pts' | 'reb' | 'ast' | 'pra';
+  statKey: string;
   line: number;
   avg?: number;
 }
@@ -24,7 +21,7 @@ export default function StatChart({ data, statKey, line, avg }: StatChartProps) 
   // Process data for the chart (reverse so chronological order is left to right)
   const chartData = [...data].reverse().map(game => ({
     name: game.game_date,
-    value: game[statKey],
+    value: game[statKey] ?? 0,
     matchup: game.matchup,
     wl: game.wl
   }));
@@ -80,6 +77,15 @@ export default function StatChart({ data, statKey, line, avg }: StatChartProps) 
             />
             <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255, 255, 255, 0.05)' }} />
             <ReferenceLine y={line} stroke="#eab308" strokeWidth={2} strokeDasharray="4 4" label={{ position: 'insideTopLeft', value: `Línea: ${line}`, fill: '#eab308', fontSize: 10 }} />
+            {avg !== undefined && (
+              <ReferenceLine 
+                y={avg} 
+                stroke="rgba(255, 255, 255, 0.4)" 
+                strokeWidth={1.5} 
+                strokeDasharray="3 3" 
+                label={{ position: 'insideTopRight', value: `Prom: ${avg.toFixed(1)}`, fill: 'rgba(255, 255, 255, 0.6)', fontSize: 10 }} 
+              />
+            )}
             <Bar dataKey="value" radius={[4, 4, 0, 0]}>
               {chartData.map((entry, index) => (
                 <Cell 
