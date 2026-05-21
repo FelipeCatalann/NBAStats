@@ -43,3 +43,24 @@ def test_trending_source_is_nba_api_when_no_supabase(client, monkeypatch):
     response = client.get("/api/trending?stat=pts")
     data = response.json()
     assert data["source"] == "nba_api"
+
+
+def test_trending_from_supabase_computed_when_cache_miss(client, monkeypatch):
+    import database as db
+    import services.nba_service as nba_service
+    from tests.conftest import MOCK_TRENDING
+
+    monkeypatch.setattr(db, "is_available", lambda: True)
+    monkeypatch.setattr(db, "get_trending_from_db", lambda *a, **kw: None)
+    monkeypatch.setattr(db, "get_league_leaders", lambda *a, **kw: [
+        {"player_id": 1629029, "name": "Luka Dončić", "season_avg": 33.5}
+    ])
+    monkeypatch.setattr(nba_service, "compute_trending_from_data",
+                        lambda *a, **kw: MOCK_TRENDING)
+
+    response = client.get("/api/trending?stat=pts")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["source"] == "supabase_computed"
+    assert len(data["trending"]) == 3
+    assert data["trending"][0]["player_id"] == 1630166
