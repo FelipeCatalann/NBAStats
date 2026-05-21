@@ -125,21 +125,22 @@ def get_trending(
     sample: int = Query(10, description="Cantidad de partidos recientes a evaluar"),
     limit: int = Query(10, description="Cantidad de jugadores a retornar")
 ):
+    cache_key = f"{stat}_{sample}_{limit}"
+    now = time.time()
+
     if db.is_available():
         # Step 1: trending_cache precomputado (más rápido: ~20ms)
         data = db.get_trending_from_db(stat, sample, limit)
         if data:
             return {"trending": data, "source": "trending_cache"}
 
-        # Step 2: compute desde Supabase sobre la marcha (~150ms)
+        # Step 2: compute desde Supabase sobre la marcha
         data = get_trending_from_supabase(stat, sample, limit)
         if data:
+            trending_cache[cache_key] = {'data': data, 'timestamp': now}
             return {"trending": data, "source": "supabase_computed"}
 
-    # Step 3: cache en memoria (fallback sin Supabase)
-    cache_key = f"{stat}_{sample}_{limit}"
-    now = time.time()
-
+    # Step 3: cache en memoria
     cached = trending_cache.get(cache_key)
     if cached and (now - cached['timestamp']) < TRENDING_CACHE_TTL:
         return {"trending": cached['data'], "source": "memory_cache"}
