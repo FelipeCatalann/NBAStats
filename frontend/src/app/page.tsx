@@ -99,7 +99,7 @@ export default function Home() {
   }, [playerStats, statKey, range, location, statsAvg.avgNum]);
 
   const handleSelectPlayer = (player: {id: number, name: string}) => {
-    setStatKey('pts');
+    setStatKey(trendingStat);
     setSelectedPlayer(player);
   };
 
