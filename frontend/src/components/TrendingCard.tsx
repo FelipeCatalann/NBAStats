@@ -33,14 +33,14 @@ export default function TrendingCard({ player, rank, statLabel, onSelect }: Tren
   return (
     <div
       onClick={() => onSelect({ id: player.player_id, name: player.name })}
-      className="group relative bg-card border border-border rounded-xl p-4 hover:border-hit/50 cursor-pointer transition-all duration-200 hover:shadow-[0_0_20px_rgba(34,197,94,0.08)] overflow-hidden"
+      className="group relative bg-card border border-border rounded-xl p-3 hover:border-hit/50 cursor-pointer transition-all duration-200 hover:shadow-[0_0_20px_rgba(34,197,94,0.08)] overflow-hidden"
     >
       {/* Glow effect on hover */}
       <div className="absolute -inset-px rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" 
         style={{ boxShadow: player.hit_rate >= 60 ? 'inset 0 0 30px rgba(34,197,94,0.04)' : 'none' }}
       />
 
-      <div className="relative flex items-start gap-3">
+      <div className="relative flex items-start gap-2">
         {/* Rank Badge */}
         {rank <= 3 ? (
           <div
@@ -70,7 +70,7 @@ export default function TrendingCard({ player, rank, statLabel, onSelect }: Tren
 
         {/* Info */}
         <div className="flex-1 min-w-0">
-          <h3 className="text-sm font-black text-foreground group-hover:text-hit transition-colors truncate leading-tight">
+          <h3 className="text-sm font-black text-foreground group-hover:text-hit transition-colors line-clamp-2 leading-tight">
             {player.name}
           </h3>
           <p className="text-[10px] text-muted-foreground font-semibold">{player.team}</p>
