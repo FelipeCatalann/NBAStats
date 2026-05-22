@@ -24,61 +24,73 @@ interface TrendingCardProps {
 
 export default function TrendingCard({ player, rank, statLabel, onSelect }: TrendingCardProps) {
   const isHot = player.delta > 0;
-  const hitColor = player.hit_rate >= 60 ? 'text-hit' : player.hit_rate >= 40 ? 'text-yellow-400' : 'text-miss';
-  const barColor = player.hit_rate >= 60 ? 'bg-hit' : player.hit_rate >= 40 ? 'bg-yellow-400' : 'bg-miss';
-  const label = player.direction === 'under' ? 'Unders' : 'Overs';
+  const hitLevel = player.hit_rate >= 60 ? 'high' : player.hit_rate >= 40 ? 'mid' : 'low';
+
+  const hitColor = hitLevel === 'high' ? 'text-hit' : hitLevel === 'mid' ? 'text-yellow-400' : 'text-miss';
+  const barColor = hitLevel === 'high' ? 'bg-hit' : hitLevel === 'mid' ? 'bg-yellow-400' : 'bg-miss';
+  const barBg = hitLevel === 'high' ? 'bg-hit-dim/30' : hitLevel === 'mid' ? 'bg-yellow-400/20' : 'bg-miss-dim/30';
+  const glowClass = hitLevel === 'high' ? 'glow-green' : hitLevel === 'mid' ? '' : 'glow-red';
+
+  const rankBadge = rank <= 3
+    ? rank === 1 ? 'bg-yellow-400 text-black' : rank === 2 ? 'bg-gray-300 text-gray-700' : 'bg-amber-600 text-white'
+    : 'bg-muted text-muted-foreground';
 
   return (
     <div
       onClick={() => onSelect({ id: player.player_id, name: player.name })}
-      className="bg-card border border-border rounded-xl p-5 hover:border-hit/50 cursor-pointer transition-all duration-200 hover:shadow-[0_0_15px_rgba(34,197,94,0.1)] group"
+      className={`card-hover group ${glowClass}`}
     >
+      {/* Top row: rank + name + delta */}
       <div className="flex items-start justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-bold text-muted-foreground">#{rank}</span>
-          <div>
-            <h3 className="text-base font-black text-foreground group-hover:text-hit transition-colors">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className={`w-6 h-6 rounded-md text-[10px] font-black flex items-center justify-center shrink-0 ${rankBadge}`}>
+            {rank}
+          </span>
+          <div className="min-w-0">
+            <h3 className="text-sm font-black text-foreground truncate group-hover:text-hit transition-colors">
               {player.name}
             </h3>
-            <span className="text-xs text-muted-foreground font-semibold">{player.team}</span>
+            <span className="text-[10px] text-muted-foreground font-semibold">{player.team}</span>
           </div>
         </div>
-        <div className={`text-right ${isHot ? 'text-hit' : 'text-miss'}`}>
-          <p className="text-xs text-muted-foreground">Δ</p>
-          <p className="text-sm font-black">{isHot ? '+' : ''}{player.delta.toFixed(1)}</p>
+        <div className={`text-right shrink-0 ${isHot ? 'text-hit' : 'text-miss'}`}>
+          <p className="text-[10px] text-muted-foreground font-bold">Δ</p>
+          <p className="text-xs font-black">{isHot ? '+' : ''}{player.delta.toFixed(1)}</p>
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-3 mb-3">
-        <div className="bg-background rounded-lg p-2.5 text-center border border-border/50">
-          <p className="text-[10px] text-muted-foreground uppercase font-semibold">Línea</p>
-          <p className="text-lg font-black text-foreground">{player.season_avg.toFixed(1)}</p>
+      {/* Stats grid */}
+      <div className="grid grid-cols-3 gap-2 mb-3">
+        <div className="bg-background rounded-lg p-2 text-center border border-border/40">
+          <p className="text-[9px] text-muted-foreground uppercase font-bold">Media</p>
+          <p className="text-base font-black text-foreground">{player.season_avg.toFixed(1)}</p>
         </div>
-        <div className="bg-background rounded-lg p-2.5 text-center border border-border/50">
-          <p className="text-[10px] text-muted-foreground uppercase font-semibold">Promedio</p>
-          <p className="text-lg font-black text-foreground">{player.recent_avg.toFixed(1)}</p>
+        <div className="bg-background rounded-lg p-2 text-center border border-border/40">
+          <p className="text-[9px] text-muted-foreground uppercase font-bold">Reciente</p>
+          <p className="text-base font-black text-foreground">{player.recent_avg.toFixed(1)}</p>
         </div>
-        <div className="bg-background rounded-lg p-2.5 text-center border border-border/50">
-          <p className="text-[10px] text-muted-foreground uppercase font-semibold">{statLabel}</p>
-          <p className={`text-lg font-black ${hitColor}`}>{player.hit_rate}%</p>
+        <div className="bg-background rounded-lg p-2 text-center border border-border/40">
+          <p className="text-[9px] text-muted-foreground uppercase font-bold">{statLabel}</p>
+          <p className={`text-base font-black ${hitColor}`}>{player.hit_rate}%</p>
         </div>
       </div>
 
-      <div className="space-y-1.5">
-        <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-          <div
-            className={`h-full ${barColor} rounded-full transition-all duration-500`}
-            style={{ width: `${player.hit_rate}%` }}
-          />
-        </div>
-        <div className="flex justify-between text-xs">
-          <span className={`font-semibold ${hitColor}`}>
-            {player.hits}/{player.total_games} {label}
-          </span>
-          <span className="text-muted-foreground">
-            vs {player.season_avg.toFixed(1)}
-          </span>
-        </div>
+      {/* Progress bar */}
+      <div className={`h-1.5 ${barBg} rounded-full overflow-hidden`}>
+        <div
+          className={`h-full ${barColor} rounded-full transition-all duration-500`}
+          style={{ width: `${player.hit_rate}%` }}
+        />
+      </div>
+
+      {/* Bottom info */}
+      <div className="flex justify-between mt-1.5">
+        <span className={`text-[10px] font-bold ${hitColor}`}>
+          {player.hits}/{player.total_games} {player.direction === 'over' ? 'Overs' : 'Unders'}
+        </span>
+        <span className="text-[10px] text-muted-foreground font-medium">
+          vs {player.season_avg.toFixed(1)}
+        </span>
       </div>
     </div>
   );

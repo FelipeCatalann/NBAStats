@@ -8,21 +8,23 @@ interface PlayerCardProps {
 }
 
 export default function PlayerCard({ name, team, position, imageUrl }: PlayerCardProps) {
+  const initials = name.split(' ').map(n => n.charAt(0)).join('').substring(0, 2);
+
   return (
-    <div className="bg-card border border-border rounded-xl p-6 flex items-center gap-6 shadow-sm">
-      <div className="w-24 h-24 rounded-full bg-muted overflow-hidden border-2 border-border flex items-center justify-center shrink-0">
+    <div className="card-base p-5 flex items-center gap-5">
+      <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-secondary to-muted overflow-hidden border border-border/50 flex items-center justify-center shrink-0 shadow-lg">
         {imageUrl ? (
           <img src={imageUrl} alt={name} className="w-full h-full object-cover" />
         ) : (
-          <span className="text-3xl font-bold text-muted-foreground">{name.charAt(0)}</span>
+          <span className="text-2xl font-black text-muted-foreground">{initials}</span>
         )}
       </div>
-      <div>
-        <h2 className="text-3xl font-black text-foreground mb-1">{name}</h2>
-        <div className="flex items-center gap-2 text-muted-foreground">
-          <span className="font-semibold">{team}</span>
-          <span>•</span>
-          <span>{position}</span>
+      <div className="min-w-0">
+        <h2 className="text-xl font-black text-foreground truncate">{name}</h2>
+        <div className="flex items-center gap-2 mt-0.5">
+          <span className="text-xs font-semibold bg-hit/10 text-hit px-2 py-0.5 rounded-md">{team}</span>
+          <span className="text-xs text-muted-foreground">·</span>
+          <span className="text-xs text-muted-foreground font-medium">{position}</span>
         </div>
       </div>
     </div>
