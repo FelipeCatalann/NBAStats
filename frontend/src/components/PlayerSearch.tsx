@@ -35,7 +35,12 @@ export default function PlayerSearch({ onSelectPlayer }: PlayerSearchProps) {
       const res = await fetch(`${apiUrl}/api/players/search?q=${encodeURIComponent(q)}`);
       if (res.ok) {
         const data = await res.json();
-        setResults(data.players || []);
+        const mapped = (data.results || []).map((p: any) => ({
+          id: p.id,
+          name: p.full_name,
+          team: p.team_name || p.team_abbreviation || '',
+        }));
+        setResults(mapped);
         setSelectedIndex(0);
       }
     } catch (e) {
