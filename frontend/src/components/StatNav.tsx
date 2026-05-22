@@ -38,8 +38,8 @@ export default function StatNav({ activeStat, sample, onStatChange, onSampleChan
   const secondaryStats = ALL_STATS.slice(7);
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-thin">
+    <div className="space-y-3">
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
         {primaryStats.map((stat) => (
           <button
             key={stat.key}
@@ -47,23 +47,23 @@ export default function StatNav({ activeStat, sample, onStatChange, onSampleChan
             title={stat.fullName}
             className={`px-4 py-2 text-sm font-bold rounded-lg border transition-all duration-200 shrink-0 ${
               activeStat === stat.key
-                ? 'bg-secondary border-hit text-foreground shadow-[0_0_10px_rgba(34,197,94,0.3)]'
-                : 'bg-card border-border text-muted-foreground hover:border-hit/50 hover:text-foreground'
+                ? 'bg-secondary text-foreground font-extrabold border-hit/40 shadow-[0_0_12px_rgba(34,197,94,0.12)]'
+                : 'bg-card border-border/60 text-muted-foreground font-semibold hover:border-hit/30 hover:text-foreground'
             }`}
           >
             {stat.label}
           </button>
         ))}
-        <div className="h-6 w-px bg-border mx-1" />
+        <div className="h-6 w-px bg-border mx-1 shrink-0" />
         {secondaryStats.map((stat) => (
           <button
             key={stat.key}
             onClick={() => onStatChange(stat.key)}
             title={stat.fullName}
-            className={`px-3 py-2 text-xs font-semibold rounded-lg border transition-all duration-200 shrink-0 ${
+            className={`px-3 py-2 text-xs font-bold rounded-lg border transition-all duration-200 shrink-0 ${
               activeStat === stat.key
-                ? 'bg-secondary border-hit text-foreground shadow-[0_0_10px_rgba(34,197,94,0.3)]'
-                : 'bg-card border-border text-muted-foreground hover:border-hit/50 hover:text-foreground'
+                ? 'bg-secondary text-foreground font-extrabold border-hit/40 shadow-[0_0_12px_rgba(34,197,94,0.12)]'
+                : 'bg-card border-border/60 text-muted-foreground font-semibold hover:border-hit/30 hover:text-foreground'
             }`}
           >
             {stat.label}
@@ -72,17 +72,17 @@ export default function StatNav({ activeStat, sample, onStatChange, onSampleChan
       </div>
 
       <div className="flex items-center gap-2">
-        <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Muestra:</span>
-        <div className="flex bg-card border border-border rounded-lg p-0.5">
+        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Muestra:</span>
+        <div className="flex bg-card border border-border/60 rounded-lg p-0.5 gap-0.5">
           {[5, 10].map((r) => (
             <button
               key={r}
               onClick={() => onSampleChange(r)}
-              className={`px-4 py-1.5 text-xs font-bold rounded-md transition-colors ${
-                sample === r
-                  ? 'bg-secondary text-hit border border-hit/30'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
+            className={`px-4 py-1.5 text-xs font-bold rounded-md transition-all duration-200 ${
+              sample === r
+                ? 'bg-secondary text-foreground font-extrabold border border-hit/30 shadow-[0_0_8px_rgba(34,197,94,0.08)]'
+                : 'text-muted-foreground font-semibold hover:text-foreground'
+            }`}
             >
               U{r}
             </button>
