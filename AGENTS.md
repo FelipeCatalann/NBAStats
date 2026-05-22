@@ -1,5 +1,8 @@
 # NBA Props FeliWesttcp — Agent Instructions
 
+## Language Rule
+- **Idioma:** español neutro (no argentino). Usar "tú" o "usted" según contexto, evitar modismos rioplatenses (voseo, "che", "boludo", etc.).
+
 ## Project Overview
 NBA sports betting analytics app (player props, inspired by prop.cash). Shows trending players ranked by hit rate, detailed player dashboards with game logs, interactive charts, configurable betting lines, and combo stats (PRA, PR, PA, RA, STL+BLK).
 
