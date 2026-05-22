@@ -33,28 +33,36 @@ pnpm dev
 ## Architecture
 - **Backend:** `backend/main.py` (FastAPI app), `backend/database.py` (Supabase CRUD), `backend/worker.py` (background data refresh), `backend/services/nba_service.py` (NBA API logic)
 - **Frontend:** `frontend/src/app/page.tsx` (main page: trending + player dashboard), components in `frontend/src/components/`
-- **Data flow:** Supabase DB (when populated) → in-memory cache (5min TTL) → NBA API fallback
+- **Data flow:** Supabase DB (when populated) → in-memory cache (5min TTL) → Supabase computed → NBA API fallback
 
 ## Git Workflow
-- **`main`** = production (auto-deploys to Render + Vercel). NEVER commit directly.
-- **`dev`** = daily work branch. Pushes generate Vercel Preview URLs.
-- Deploy: merge `dev` → `main` (see `WORKFLOW.md`, `docs/guides/deploy.md`)
+- **`main`** = production (auto-deploys to Render). DO NOT push to main without explicit user permission.
+- **`dev`** = daily work branch. Safe to push changes here.
+- Deploy: merge `dev` → `main` (only when user says "push to main" or "deploy")
 - Rollback via Render Dashboard (preferred) or `git revert` (never `--force`)
 
 ## Key Gotchas
 - `database.py` uses `load_dotenv()` — `.env` must be in `backend/` directory
 - `nba_service.py:67` emits `FutureWarning` from `pd.concat` — harmless
 - Backend startup messages may be buffered by uvicorn — check `/api/health` to verify Supabase connection
-- Worker takes several minutes to complete first cycle (fetches data for ~30 players)
+- Worker takes ~30-40 min to complete first cycle (fetches data for ~143 players from 15 stat categories)
 - `backend/.env` is gitignored — each developer must create their own
 - Frontend search requires minimum 3 characters (returns 400 otherwise)
 - Combo stats (PRA, PR, PA, RA, STL+BLK) are computed client-side in `page.tsx`, not in the API
+- **Never push to `main` without asking first** — always push to `dev` and let the user decide.
+- Supabase region: **us-east-1** (N. Virginia). If recreating the project, choose a US region close to Render.
+- `/api/trending` has 4 fallback levels: memory_cache → trending_cache (DB, 6h TTL) → supabase_computed → NBA API
+- `database.py:get_game_logs_batch()` uses `ROW_NUMBER() OVER (PARTITION BY player_id)` — single query for all 30 players
 
-## Testing (planned, not implemented)
-- Backend: `pytest` + `httpx.TestClient` + `pytest-cov` (see `docs/guides/testing.md`)
-- No `backend/tests/` directory exists yet
+## Testing
+- Backend: 26 tests with `pytest` + `httpx.TestClient` + `pytest-cov`
+- Run: `cd backend && .\venv\Scripts\python -m pytest tests/ -v`
+- Tests mock NBA API and Supabase (no external dependencies)
+- CI: GitHub Actions runs tests on every push to dev/main (`.github/workflows/tests.yml`)
 
 ## Benchmarks
-- `/api/trending` via NBA API: ~6s | via Supabase: ~20ms (target)
-- `/api/players/{id}/games` via NBA API: 3-6s | via Supabase: ~20ms (target)
+- `/api/trending` — cold (1st request): ~4.5s (supabase_computed) | warm: ~273ms (memory_cache) | trending_cache hit: ~500ms
+- `/api/players/{id}/games` — via Supabase: ~2s | via NBA API: 3-6s
+- Worker first cycle: ~30-40 min (143 players × 2 game log calls each)
+- Supabase US East → Render latency: ~50-100ms per query (vs ~200-500ms from Brazil)
 - See `docs/benchmarks/benchmark.md`
