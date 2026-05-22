@@ -76,9 +76,3 @@ pnpm dev
 - Run: `cd backend && .\venv\Scripts\python -m pytest tests/ -v`
 - Tests mock NBA API and Supabase (no external dependencies)
 - CI: GitHub Actions runs tests on every push to dev/main (`.github/workflows/tests.yml`)
-
-## Benchmarks
-- `/api/trending` — cold (1st request): ~4.5s (supabase_computed) | warm: ~273ms (memory_cache) | trending_cache hit: ~500ms
-- `/api/players/{id}/games` — via Supabase: ~2s | via NBA API: 3-6s
-- Worker first cycle: ~30-40 min (143 players × 2 game log calls each)
-- Supabase US East → Render latency: ~50-100ms per query (vs ~200-500ms from Brazil)
