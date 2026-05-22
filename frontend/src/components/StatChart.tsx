@@ -27,7 +27,7 @@ export default function StatChart({ data, statKey, line, avg }: StatChartProps) 
 
   useEffect(() => {
     const checkWidth = () => {
-      setBarSize(window.innerWidth >= 1024 ? 28 : 16);
+      setBarSize(window.innerWidth >= 1040 ? 28 : 16);
     };
     checkWidth();
     window.addEventListener('resize', checkWidth);

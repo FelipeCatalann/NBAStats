@@ -45,7 +45,7 @@ export default function StatNav({ activeStat, sample, onStatChange, onSampleChan
             key={stat.key}
             onClick={() => onStatChange(stat.key)}
             title={stat.fullName}
-            className={`px-3.5 py-1.5 text-xs lg:px-4 lg:py-2 lg:text-sm font-bold rounded-lg border transition-all duration-200 shrink-0 ${
+            className={`px-3.5 py-1.5 text-xs desktop:px-5 desktop:py-2.5 desktop:text-sm font-bold rounded-lg border transition-all duration-200 shrink-0 ${
               activeStat === stat.key
                 ? 'bg-secondary text-foreground font-extrabold border-hit/40 shadow-[0_0_12px_rgba(34,197,94,0.12)]'
                 : 'bg-card border-border/60 text-muted-foreground font-semibold hover:border-hit/30 hover:text-foreground'
@@ -54,13 +54,13 @@ export default function StatNav({ activeStat, sample, onStatChange, onSampleChan
             {stat.label}
           </button>
         ))}
-        <div className="h-5 lg:h-6 w-px bg-border mx-1 shrink-0" />
+        <div className="h-5 desktop:h-6 w-px bg-border mx-1 shrink-0" />
         {secondaryStats.map((stat) => (
           <button
             key={stat.key}
             onClick={() => onStatChange(stat.key)}
             title={stat.fullName}
-            className={`px-2.5 py-1.5 text-[10px] lg:px-3 lg:py-2 lg:text-xs font-bold rounded-lg border transition-all duration-200 shrink-0 ${
+            className={`px-2.5 py-1.5 text-[10px] desktop:px-3.5 desktop:py-2.5 desktop:text-xs font-bold rounded-lg border transition-all duration-200 shrink-0 ${
               activeStat === stat.key
                 ? 'bg-secondary text-foreground font-extrabold border-hit/40 shadow-[0_0_12px_rgba(34,197,94,0.12)]'
                 : 'bg-card border-border/60 text-muted-foreground font-semibold hover:border-hit/30 hover:text-foreground'
@@ -72,13 +72,13 @@ export default function StatNav({ activeStat, sample, onStatChange, onSampleChan
       </div>
 
       <div className="flex items-center gap-2">
-        <span className="text-[10px] lg:text-xs font-bold text-muted-foreground uppercase tracking-wider">Muestra:</span>
+        <span className="text-[10px] desktop:text-xs font-bold text-muted-foreground uppercase tracking-wider">Muestra:</span>
         <div className="flex bg-card border border-border/60 rounded-lg p-0.5 gap-0.5">
           {[5, 10].map((r) => (
             <button
               key={r}
               onClick={() => onSampleChange(r)}
-            className={`px-3.5 py-1 text-[11px] lg:px-4 lg:py-1.5 lg:text-xs font-bold rounded-md transition-all duration-200 ${
+            className={`px-3.5 py-1 text-[11px] desktop:px-4 desktop:py-2 desktop:text-xs font-bold rounded-md transition-all duration-200 ${
               sample === r
                 ? 'bg-secondary text-foreground font-extrabold border border-hit/30 shadow-[0_0_8px_rgba(34,197,94,0.08)]'
                 : 'text-muted-foreground font-semibold hover:text-foreground'
