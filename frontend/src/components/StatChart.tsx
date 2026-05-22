@@ -1,6 +1,6 @@
 "use client";
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine, Cell } from 'recharts';
 
 interface GameStat {
@@ -23,6 +23,17 @@ const STAT_LABEL_MAP: Record<string, string> = {
 };
 
 export default function StatChart({ data, statKey, line, avg }: StatChartProps) {
+  const [barSize, setBarSize] = useState(16);
+
+  useEffect(() => {
+    const checkWidth = () => {
+      setBarSize(window.innerWidth >= 1024 ? 28 : 16);
+    };
+    checkWidth();
+    window.addEventListener('resize', checkWidth);
+    return () => window.removeEventListener('resize', checkWidth);
+  }, []);
+
   const chartData = [...data].reverse().map(game => ({
     name: game.game_date,
     value: game[statKey] ?? 0,
@@ -108,7 +119,7 @@ export default function StatChart({ data, statKey, line, avg }: StatChartProps) 
                 label={{ position: 'insideTopRight', value: `Prom ${avg.toFixed(1)}`, fill: 'rgba(255,255,255,0.4)', fontSize: 9 }} 
               />
             )}
-            <Bar dataKey="value" radius={[3, 3, 0, 0]} barSize={20}>
+            <Bar dataKey="value" radius={[3, 3, 0, 0]} barSize={barSize}>
               {chartData.map((entry, index) => (
                 <Cell 
                   key={`cell-${index}`} 
