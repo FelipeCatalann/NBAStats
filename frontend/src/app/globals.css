@@ -2,105 +2,68 @@
 @tailwind components;
 @tailwind utilities;
 
-@layer base {
-  :root {
-    --background: 240 10% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 240 8% 6.5%;
-    --card-foreground: 0 0% 98%;
-    --popover: 240 8% 6.5%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 240 5.9% 10%;
-    --secondary: 240 4% 13%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 240 4% 14%;
-    --muted-foreground: 240 5% 60%;
-    --accent: 240 4% 13%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 4% 14%;
-    --input: 240 4% 14%;
-    --ring: 142 71% 45%;
-    
-    --radius: 0.75rem;
-    --hit-green: 142 71% 45%;
-    --hit-green-dim: 142 40% 25%;
-    --miss-red: 348 83% 47%;
-    --miss-red-dim: 348 40% 22%;
-    --warm-yellow: 42 80% 50%;
-    --accent-blue: 210 80% 50%;
-  }
+:root {
+  --background: 240 10% 3.9%;
+  --foreground: 0 0% 98%;
 
-  * {
-    border-color: hsl(var(--border));
-    scrollbar-width: thin;
-    scrollbar-color: hsl(var(--muted)) transparent;
-  }
+  --card: 240 10% 3.9%;
+  --card-foreground: 0 0% 98%;
 
-  body {
-    background-color: hsl(var(--background));
-    color: hsl(var(--foreground));
-    font-family: 'Inter', sans-serif;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-  }
+  --popover: 240 10% 3.9%;
+  --popover-foreground: 0 0% 98%;
+
+  --primary: 0 0% 98%;
+  --primary-foreground: 240 5.9% 10%;
+
+  --secondary: 240 3.7% 15.9%;
+  --secondary-foreground: 0 0% 98%;
+
+  --muted: 240 3.7% 15.9%;
+  --muted-foreground: 240 5% 64.9%;
+
+  --accent: 240 3.7% 15.9%;
+  --accent-foreground: 0 0% 98%;
+
+  --destructive: 0 62.8% 30.6%;
+  --destructive-foreground: 0 0% 98%;
+
+  --border: 240 3.7% 15.9%;
+  --input: 240 3.7% 15.9%;
+  --ring: 240 4.9% 83.9%;
+
+  --radius: 0.75rem;
+  
+  /* Prop Cash Inspired Colors */
+  --hit-green: 142 71% 45%;
+  --miss-red: 348 83% 47%;
 }
 
-@layer components {
-  .card-base {
-    @apply bg-card border border-border rounded-xl shadow-sm;
-  }
-
-  .card-hover {
-    @apply card-base transition-all duration-200 
-           hover:border-hit/30 hover:shadow-[0_0_20px_rgba(34,197,94,0.06)];
-  }
-
-  .glow-green {
-    box-shadow: 0 0 20px rgba(34, 197, 94, 0.08), 0 0 40px rgba(34, 197, 94, 0.04);
-  }
-
-  .glow-red {
-    box-shadow: 0 0 20px rgba(239, 68, 68, 0.08), 0 0 40px rgba(239, 68, 68, 0.04);
-  }
-
-  .stat-btn-active {
-    background-color: hsl(var(--secondary));
-    color: hsl(var(--foreground));
-    font-weight: 800;
-    border-color: hsl(var(--hit-green) / 0.5);
-    box-shadow: 0 0 12px rgba(34, 197, 94, 0.15);
-  }
-
-  .stat-btn-inactive {
-    background-color: hsl(var(--background));
-    color: hsl(var(--muted-foreground));
-    font-weight: 600;
-    border-color: hsl(var(--border));
-  }
-  .stat-btn-inactive:hover {
-    border-color: hsl(var(--hit-green) / 0.3);
-    color: hsl(var(--foreground));
-    background-color: hsl(var(--secondary) / 0.5);
-  }
+* {
+  border-color: hsl(var(--border));
 }
 
-@layer utilities {
-  .text-hit { color: hsl(var(--hit-green)); }
-  .text-miss { color: hsl(var(--miss-red)); }
-  .bg-hit { background-color: hsl(var(--hit-green)); }
-  .bg-miss { background-color: hsl(var(--miss-red)); }
-  .bg-hit-dim { background-color: hsl(var(--hit-green-dim)); }
-  .bg-miss-dim { background-color: hsl(var(--miss-red-dim)); }
-  .border-hit { border-color: hsl(var(--hit-green)); }
-  .border-miss { border-color: hsl(var(--miss-red)); }
-  .scrollbar-none {
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-  }
-  .scrollbar-none::-webkit-scrollbar {
-    display: none;
-  }
+body {
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: 'Inter', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Custom Scrollbar for a premium feel */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: hsl(var(--background)); 
+}
+
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted)); 
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground)); 
 }
