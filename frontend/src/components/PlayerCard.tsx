@@ -20,10 +20,6 @@ export default function PlayerCard({ name, team, position, imageUrl }: PlayerCar
         )}
       </div>
       <div className="text-center sm:text-left">
-        <div className="inline-flex items-center gap-2 mb-1 bg-secondary/50 border border-border/50 px-2.5 py-0.5 rounded-full">
-          <span className="w-1.5 h-1.5 rounded-full bg-hit animate-pulse" />
-          <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Activo</span>
-        </div>
         <h2 className="text-2xl sm:text-3xl font-black text-foreground leading-tight">{name}</h2>
         <div className="flex items-center justify-center sm:justify-start gap-2 text-muted-foreground mt-1">
           <span className="text-sm font-bold">{team}</span>
