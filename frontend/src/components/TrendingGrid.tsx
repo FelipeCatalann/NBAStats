@@ -58,7 +58,7 @@ export default function TrendingGrid({ stat, sample, onSelectPlayer }: TrendingG
 
   if (isLoading) {
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         {Array.from({ length: 10 }).map((_, i) => (
           <div key={i} className="bg-card border border-border rounded-xl p-4 animate-pulse">
             <div className="flex items-start gap-3 mb-3">
@@ -105,7 +105,7 @@ export default function TrendingGrid({ stat, sample, onSelectPlayer }: TrendingG
   const statLabel = STAT_LABELS[stat] || stat.toUpperCase();
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
       {players.map((player, i) => (
         <div key={player.player_id} className="animate-in fade-in slide-in-from-bottom-2 duration-300" style={{ animationDelay: `${i * 40}ms` }}>
           <TrendingCard
