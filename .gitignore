@@ -45,3 +45,8 @@ backend/test_*.py
 # Documentation
 agent.md
 docs/guides/local-setup.md
+
+# opencode
+.opencode/
+.agents/
+skills-lock.json
