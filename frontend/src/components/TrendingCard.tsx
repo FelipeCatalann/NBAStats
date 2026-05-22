@@ -44,7 +44,7 @@ export default function TrendingCard({ player, rank, statLabel, onSelect }: Tren
         {/* Rank Badge */}
         {rank <= 3 ? (
           <div
-            className="w-10 h-10 rounded-full flex items-center justify-center text-xs font-black shrink-0 shadow-lg"
+            className="w-10 h-10 rounded-full flex items-center justify-center text-xl shrink-0 shadow-lg"
             style={{
               background: `linear-gradient(135deg, ${MEDAL_COLORS[rank - 1]}, ${rank === 1 ? '#B8860B' : rank === 2 ? '#A8A8A8' : '#8B6914'})`,
               color: rank === 1 ? '#5C3A00' : rank === 2 ? '#4A4A4A' : '#3D2B00'
