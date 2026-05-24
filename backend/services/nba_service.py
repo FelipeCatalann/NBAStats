@@ -123,8 +123,18 @@ def get_player_recent_games(player_id: int, limit: int = 30, season_type: str = 
         df = df.sort_values(by='GAME_DATE_DT', ascending=False)
         
         recent_games = df.head(limit)
-        
+
         games = []
+        # Para 'all', trackear el tipo de cada juego según qué API lo trajo
+        # (no podemos saberlo del DataFrame porque está mergeado)
+        if season_type == 'all':
+            # Refetch separado para trackear season_type
+            reg_games = _fetch_games_for_type(player_id, 'regular', limit)
+            po_games = _fetch_games_for_type(player_id, 'playoffs', limit)
+            all_games = sorted(reg_games + po_games, key=lambda g: g['game_date'], reverse=True)
+            return all_games[:limit]
+        
+        actual_type = 'Regular Season' if season_type == 'regular' else 'Playoffs'
         for index, row in recent_games.iterrows():
             games.append({
                 "game_id": row['Game_ID'],
@@ -149,11 +159,56 @@ def get_player_recent_games(player_id: int, limit: int = 30, season_type: str = 
                 "oreb": row.get('OREB', 0),
                 "dreb": row.get('DREB', 0),
                 "home": "vs." in row['MATCHUP'],
-                "pra": row['PTS'] + row['REB'] + row['AST']
+                "pra": row['PTS'] + row['REB'] + row['AST'],
+                "season_type": actual_type,
             })
         return games
     except Exception as e:
         print(f"Error getting gamelog for {player_id}: {e}")
+        return []
+
+
+def _fetch_games_for_type(player_id, season_type, limit=30):
+    """Helper para fetch de game logs con trackeo de season_type."""
+    api_type = 'Regular Season' if season_type == 'regular' else 'Playoffs'
+    try:
+        gamelog = playergamelog.PlayerGameLog(player_id=player_id, season='2025-26', season_type_all_star=api_type)
+        df = gamelog.get_data_frames()[0]
+        if df.empty:
+            return []
+        df = df.sort_values(by='GAME_DATE', ascending=False)
+        top = df.head(limit)
+        games = []
+        for _, row in top.iterrows():
+            games.append({
+                "game_id": row['Game_ID'],
+                "game_date": row['GAME_DATE'],
+                "matchup": row['MATCHUP'],
+                "wl": row['WL'],
+                "min": row['MIN'],
+                "pts": row['PTS'],
+                "reb": row['REB'],
+                "ast": row['AST'],
+                "stl": row['STL'],
+                "blk": row['BLK'],
+                "tov": row['TOV'],
+                "fgm": row.get('FGM', 0),
+                "fga": row.get('FGA', 0),
+                "fg_pct": row.get('FG_PCT', 0),
+                "fg3m": row.get('FG3M', 0),
+                "fg3a": row.get('FG3A', 0),
+                "fg3_pct": row.get('FG3_PCT', 0),
+                "ftm": row.get('FTM', 0),
+                "fta": row.get('FTA', 0),
+                "oreb": row.get('OREB', 0),
+                "dreb": row.get('DREB', 0),
+                "home": "vs." in row['MATCHUP'],
+                "pra": row['PTS'] + row['REB'] + row['AST'],
+                "season_type": api_type,
+            })
+        return games
+    except Exception as e:
+        print(f"Error fetching {api_type} games for {player_id}: {e}")
         return []
 
 

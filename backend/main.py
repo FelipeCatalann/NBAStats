@@ -124,10 +124,16 @@ def get_trending_from_supabase(stat, sample, limit, season_type='all'):
 
         db_avgs = db.get_player_avgs_batch(player_ids, avgs_season_type)
         if not db_avgs:
+            # Fallback: intentar sin filtro de season_type (datos viejos sin season_type)
+            db_avgs = db.get_player_avgs_batch(player_ids, None)
+        if not db_avgs:
             print(f"[Trending] No avgs in DB for {season_type}", flush=True)
             return None
 
         db_games = db.get_game_logs_batch(player_ids, limit=sample, season_type=gl_season_type)
+        if not db_games and gl_season_type is not None:
+            # Fallback: intentar sin filtro de season_type
+            db_games = db.get_game_logs_batch(player_ids, limit=sample, season_type=None)
         if not db_games:
             print(f"[Trending] No games in DB for {season_type}", flush=True)
             return None

@@ -265,35 +265,60 @@ def get_trending_from_db(stat, sample=10, limit=10, season_type='all'):
 
 
 def get_player_avgs_batch(player_ids, season_type='Regular Season'):
-    """Obtiene promedios de temporada para múltiples jugadores en 1 query."""
+    """Obtiene promedios de temporada para múltiples jugadores en 1 query.
+    Si season_type es None, no filtra por tipo de temporada."""
     if not pool or not player_ids:
         return {}
     try:
         with get_conn() as conn:
             with conn.cursor() as cur:
-                cur.execute("""
-                    SELECT player_id,
-                        AVG(pts) AS pts_avg,
-                        AVG(reb) AS reb_avg,
-                        AVG(ast) AS ast_avg,
-                        AVG(stl) AS stl_avg,
-                        AVG(blk) AS blk_avg,
-                        AVG(fg3m) AS fg3m_avg,
-                        AVG(tov) AS tov_avg,
-                        AVG(fgm) AS fgm_avg,
-                        AVG(fga) AS fga_avg,
-                        AVG(ftm) AS ftm_avg,
-                        AVG(fta) AS fta_avg,
-                        AVG(oreb) AS oreb_avg,
-                        AVG(dreb) AS dreb_avg,
-                        AVG(fg_pct) AS fg_pct_avg,
-                        AVG(fg3_pct) AS fg3_pct_avg
-                    FROM game_logs
-                    WHERE player_id = ANY(%s)
-                        AND season = '2025-26'
-                        AND season_type = %s
-                    GROUP BY player_id
-                """, (list(player_ids), season_type))
+                if season_type:
+                    cur.execute("""
+                        SELECT player_id,
+                            AVG(pts) AS pts_avg,
+                            AVG(reb) AS reb_avg,
+                            AVG(ast) AS ast_avg,
+                            AVG(stl) AS stl_avg,
+                            AVG(blk) AS blk_avg,
+                            AVG(fg3m) AS fg3m_avg,
+                            AVG(tov) AS tov_avg,
+                            AVG(fgm) AS fgm_avg,
+                            AVG(fga) AS fga_avg,
+                            AVG(ftm) AS ftm_avg,
+                            AVG(fta) AS fta_avg,
+                            AVG(oreb) AS oreb_avg,
+                            AVG(dreb) AS dreb_avg,
+                            AVG(fg_pct) AS fg_pct_avg,
+                            AVG(fg3_pct) AS fg3_pct_avg
+                        FROM game_logs
+                        WHERE player_id = ANY(%s)
+                            AND season = '2025-26'
+                            AND season_type = %s
+                        GROUP BY player_id
+                    """, (list(player_ids), season_type))
+                else:
+                    cur.execute("""
+                        SELECT player_id,
+                            AVG(pts) AS pts_avg,
+                            AVG(reb) AS reb_avg,
+                            AVG(ast) AS ast_avg,
+                            AVG(stl) AS stl_avg,
+                            AVG(blk) AS blk_avg,
+                            AVG(fg3m) AS fg3m_avg,
+                            AVG(tov) AS tov_avg,
+                            AVG(fgm) AS fgm_avg,
+                            AVG(fga) AS fga_avg,
+                            AVG(ftm) AS ftm_avg,
+                            AVG(fta) AS fta_avg,
+                            AVG(oreb) AS oreb_avg,
+                            AVG(dreb) AS dreb_avg,
+                            AVG(fg_pct) AS fg_pct_avg,
+                            AVG(fg3_pct) AS fg3_pct_avg
+                        FROM game_logs
+                        WHERE player_id = ANY(%s)
+                            AND season = '2025-26'
+                        GROUP BY player_id
+                    """, (list(player_ids),))
                 rows = cur.fetchall()
                 if not rows:
                     return {}
