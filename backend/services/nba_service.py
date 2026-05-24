@@ -257,7 +257,6 @@ def get_trending_for_stat(stat='pts', sample=10, limit=10, season_type='all'):
             gp = row['GP']
             stat_total = row[ll_stat]
             season_avg = stat_total if is_pct else (stat_total / gp if gp > 0 else 0)
-            line = get_prop_line(season_avg)
 
             games = get_player_recent_games(player_id, limit=sample, season_type=season_type)
             if len(games) < 3:
@@ -271,8 +270,11 @@ def get_trending_for_stat(stat='pts', sample=10, limit=10, season_type='all'):
             except Exception:
                 pass
 
-            hits = 0
             total = len(games)
+            recent_avg = round(sum(game.get(stat, 0) for game in games) / total, 1) if total > 0 else 0
+            line = get_prop_line(recent_avg)
+
+            hits = 0
             for game in games:
                 game_val = game.get(stat, 0)
                 if is_under:
@@ -283,7 +285,6 @@ def get_trending_for_stat(stat='pts', sample=10, limit=10, season_type='all'):
                         hits += 1
 
             hit_rate = round((hits / total) * 100) if total > 0 else 0
-            recent_avg = round(sum(game.get(stat, 0) for game in games) / total, 1) if total > 0 else 0
 
             return {
                 'player_id': player_id,
@@ -332,7 +333,6 @@ def _get_trending_playoffs_fallback(stat, sample, limit, is_pct, is_under):
             if pid not in rs_avgs:
                 return None
             season_avg = rs_avgs[pid]["season_avg"]
-            line = get_prop_line(season_avg)
 
             games = get_player_recent_games(pid, limit=sample, season_type='playoffs')
             if len(games) < 3:
@@ -346,8 +346,11 @@ def _get_trending_playoffs_fallback(stat, sample, limit, is_pct, is_under):
             except Exception:
                 pass
 
-            hits = 0
             total = len(games)
+            recent_avg = round(sum(game.get(stat, 0) for game in games) / total, 1) if total > 0 else 0
+            line = get_prop_line(recent_avg)
+
+            hits = 0
             for game in games:
                 game_val = game.get(stat, 0)
                 if is_under:
@@ -358,7 +361,6 @@ def _get_trending_playoffs_fallback(stat, sample, limit, is_pct, is_under):
                         hits += 1
 
             hit_rate = round((hits / total) * 100) if total > 0 else 0
-            recent_avg = round(sum(game.get(stat, 0) for game in games) / total, 1) if total > 0 else 0
 
             return {
                 'player_id': pid,
@@ -427,7 +429,6 @@ def compute_trending_from_data(leaders, stat='pts', sample=10, limit=10, games_b
         try:
             player_id = player["player_id"]
             season_avg = player["season_avg"]
-            line = get_prop_line(season_avg)
 
             if games_by_player is not None:
                 games = games_by_player.get(player_id, [])
@@ -436,8 +437,11 @@ def compute_trending_from_data(leaders, stat='pts', sample=10, limit=10, games_b
             if not games or len(games) < 3:
                 continue
 
-            hits = 0
             total = len(games)
+            recent_avg = round(sum(game.get(stat, 0) for game in games) / total, 1) if total > 0 else 0
+            line = get_prop_line(recent_avg)
+
+            hits = 0
 
             for game in games:
                 game_val = game.get(stat, 0)
@@ -449,7 +453,6 @@ def compute_trending_from_data(leaders, stat='pts', sample=10, limit=10, games_b
                         hits += 1
 
             hit_rate = round((hits / total) * 100) if total > 0 else 0
-            recent_avg = round(sum(game.get(stat, 0) for game in games) / total, 1) if total > 0 else 0
 
             results.append({
                 'player_id': player_id,
