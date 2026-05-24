@@ -20,6 +20,7 @@ interface TrendingPlayer {
 interface TrendingGridProps {
   stat: string;
   sample: number;
+  seasonType: string;
   onSelectPlayer: (player: { id: number; name: string }) => void;
 }
 
@@ -29,7 +30,7 @@ const STAT_LABELS: Record<string, string> = {
   fg_pct: 'FG%', fg3_pct: '3P%',
 };
 
-export default function TrendingGrid({ stat, sample, onSelectPlayer }: TrendingGridProps) {
+export default function TrendingGrid({ stat, sample, seasonType, onSelectPlayer }: TrendingGridProps) {
   const [players, setPlayers] = useState<TrendingPlayer[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +41,7 @@ export default function TrendingGrid({ stat, sample, onSelectPlayer }: TrendingG
       setError(null);
       try {
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-        const res = await fetch(`${apiUrl}/api/trending?stat=${stat}&sample=${sample}&limit=10`);
+        const res = await fetch(`${apiUrl}/api/trending?stat=${stat}&sample=${sample}&limit=10&season_type=${seasonType}`);
         if (res.ok) {
           const data = await res.json();
           setPlayers(data.trending);
@@ -54,7 +55,7 @@ export default function TrendingGrid({ stat, sample, onSelectPlayer }: TrendingG
       }
     };
     fetchTrending();
-  }, [stat, sample]);
+  }, [stat, sample, seasonType]);
 
   if (isLoading) {
     return (

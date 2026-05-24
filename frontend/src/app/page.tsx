@@ -20,6 +20,7 @@ export default function Home() {
 
   const [trendingStat, setTrendingStat] = useState<string>('pts');
   const [trendingSample, setTrendingSample] = useState<number>(10);
+  const [trendingSeasonType, setTrendingSeasonType] = useState<string>('all');
 
   useEffect(() => {
     if (!selectedPlayer) return;
@@ -157,11 +158,14 @@ export default function Home() {
               sample={trendingSample}
               onStatChange={setTrendingStat}
               onSampleChange={setTrendingSample}
+              seasonType={trendingSeasonType}
+              onSeasonTypeChange={setTrendingSeasonType}
             />
 
             <TrendingGrid
               stat={trendingStat}
               sample={trendingSample}
+              seasonType={trendingSeasonType}
               onSelectPlayer={handleSelectPlayer}
             />
           </div>

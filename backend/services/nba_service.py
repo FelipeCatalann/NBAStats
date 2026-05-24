@@ -58,20 +58,27 @@ def get_top_5_leaders():
         print(f"Error getting league leaders: {e}")
         return []
 
-def get_player_recent_games(player_id: int, limit: int = 30):
-    """Obtiene los últimos N juegos de un jugador en la temporada actual (incluyendo Playoffs)"""
+def get_player_recent_games(player_id: int, limit: int = 30, season_type: str = 'all'):
+    """Obtiene los últimos N juegos de un jugador filtrado por tipo de temporada"""
     try:
-        gamelog_reg = playergamelog.PlayerGameLog(player_id=player_id, season='2025-26', season_type_all_star='Regular Season')
-        df_reg = gamelog_reg.get_data_frames()[0]
+        if season_type == 'all':
+            gamelog_reg = playergamelog.PlayerGameLog(player_id=player_id, season='2025-26', season_type_all_star='Regular Season')
+            df_reg = gamelog_reg.get_data_frames()[0]
+            gamelog_po = playergamelog.PlayerGameLog(player_id=player_id, season='2025-26', season_type_all_star='Playoffs')
+            df_po = gamelog_po.get_data_frames()[0]
+            df = pd.concat([df_po, df_reg], ignore_index=True)
+        elif season_type == 'playoffs':
+            gamelog = playergamelog.PlayerGameLog(player_id=player_id, season='2025-26', season_type_all_star='Playoffs')
+            df = gamelog.get_data_frames()[0]
+        else:
+            gamelog = playergamelog.PlayerGameLog(player_id=player_id, season='2025-26', season_type_all_star='Regular Season')
+            df = gamelog.get_data_frames()[0]
+
+        if df.empty:
+            return []
         
-        gamelog_po = playergamelog.PlayerGameLog(player_id=player_id, season='2025-26', season_type_all_star='Playoffs')
-        df_po = gamelog_po.get_data_frames()[0]
-        
-        df = pd.concat([df_po, df_reg], ignore_index=True)
-        
-        if not df.empty:
-            df['GAME_DATE_DT'] = pd.to_datetime(df['GAME_DATE'], format='mixed')
-            df = df.sort_values(by='GAME_DATE_DT', ascending=False)
+        df['GAME_DATE_DT'] = pd.to_datetime(df['GAME_DATE'], format='mixed')
+        df = df.sort_values(by='GAME_DATE_DT', ascending=False)
         
         recent_games = df.head(limit)
         
@@ -115,7 +122,7 @@ STAT_MAP = {
     'dreb': 'DREB', 'fg_pct': 'FG_PCT', 'fg3_pct': 'FG3_PCT',
 }
 
-def get_trending_for_stat(stat='pts', sample=10, limit=10):
+def get_trending_for_stat(stat='pts', sample=10, limit=10, season_type='all'):
     """Obtiene jugadores en tendencia (mejor hit rate) para una estadística"""
     ll_stat = STAT_MAP.get(stat, 'PTS')
     is_pct = stat.endswith('_pct')
@@ -142,9 +149,18 @@ def get_trending_for_stat(stat='pts', sample=10, limit=10):
             else:
                 season_avg = stat_total / gp if gp > 0 else 0
 
-            games = get_player_recent_games(player_id, limit=sample)
+            games = get_player_recent_games(player_id, limit=sample, season_type=season_type)
             if len(games) < 3:
                 return None
+
+            # Recency filter: skip players whose most recent game is > 14 days old
+            try:
+                from datetime import datetime
+                latest_game = datetime.strptime(games[0]['game_date'], '%b %d, %Y')
+                if (datetime.now() - latest_game).days > 14:
+                    return None
+            except Exception:
+                pass
 
             hits = 0
             total = len(games)

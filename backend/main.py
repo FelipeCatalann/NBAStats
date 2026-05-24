@@ -124,9 +124,10 @@ def get_trending(
     request: Request,
     stat: str = Query('pts', description="Estadística (pts, reb, ast, stl, blk, fg3m, tov, etc.)"),
     sample: int = Query(10, description="Cantidad de partidos recientes a evaluar"),
-    limit: int = Query(10, description="Cantidad de jugadores a retornar")
+    limit: int = Query(10, description="Cantidad de jugadores a retornar"),
+    season_type: str = Query('all', description="Tipo de temporada: all, regular, playoffs")
 ):
-    cache_key = f"{stat}_{sample}_{limit}"
+    cache_key = f"{stat}_{sample}_{limit}_{season_type}"
     now = time.time()
 
     # Step 1: cache en memoria (más rápido: <1ms)
@@ -134,7 +135,8 @@ def get_trending(
     if cached and (now - cached['timestamp']) < TRENDING_CACHE_TTL:
         return {"trending": cached['data'], "source": "memory_cache"}
 
-    if db.is_available():
+    # Steps 2 & 3: Supabase (solo para season_type='all', que es lo precomputado)
+    if season_type == 'all' and db.is_available():
         # Step 2: trending_cache precomputado en DB (~500ms)
         data = db.get_trending_from_db(stat, sample, limit)
         if data:
@@ -147,8 +149,8 @@ def get_trending(
             trending_cache[cache_key] = {'data': data, 'timestamp': now}
             return {"trending": data, "source": "supabase_computed"}
 
-    # Step 4: NBA API directa (lento: ~6s, último recurso)
-    trending = nba_service.get_trending_for_stat(stat=stat, sample=sample, limit=limit)
+    # Step 4: NBA API directa (funciona con todos los season_type)
+    trending = nba_service.get_trending_for_stat(stat=stat, sample=sample, limit=limit, season_type=season_type)
     if not trending:
         raise HTTPException(status_code=404, detail="No se pudieron obtener datos de tendencias")
 
