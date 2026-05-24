@@ -49,5 +49,4 @@ docs/guides/local-setup.md
 # opencode
 .opencode/
 .agents/
-.agent/
 skills-lock.json
