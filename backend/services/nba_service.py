@@ -1,7 +1,8 @@
 import warnings
 import threading
 from nba_api.stats.static import players
-from nba_api.stats.endpoints import playergamelog, leagueleaders
+from nba_api.stats.endpoints import playergamelog, leagueleaders, playoffpicture
+from nba_api.stats.static import teams as nba_teams
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import time
 import pandas as pd
@@ -35,6 +36,23 @@ def search_players(name: str):
     # Filtrar jugadores cuyo nombre coincida parcialmente
     matched = [p for p in all_players if name.lower() in p['full_name'].lower()]
     return matched[:10] # Retornar máximo 10 resultados
+
+def get_active_playoff_team_abbreviations():
+    """Devuelve un set de abreviaciones de equipos actualmente en playoffs"""
+    try:
+        pp = playoffpicture.PlayoffPicture()
+        dfs = pp.get_data_frames()
+        team_map = {t['id']: t['abbreviation'] for t in nba_teams.get_teams()}
+        active = set()
+        for df_idx in [0, 1]:
+            df = dfs[df_idx]
+            for _, row in df.iterrows():
+                active.add(team_map.get(row['HIGH_SEED_TEAM_ID']))
+                active.add(team_map.get(row['LOW_SEED_TEAM_ID']))
+        return active
+    except Exception as e:
+        print(f"Error getting playoff teams: {e}")
+        return None
 
 def get_top_5_leaders():
     """Obtiene los 5 jugadores líderes en puntos de la temporada actual"""
@@ -138,11 +156,20 @@ def get_trending_for_stat(stat='pts', sample=10, limit=10, season_type='all'):
 
     results = []
 
+    # Obtener equipos activos en playoffs una sola vez (si aplica)
+    active_playoff_teams = None
+    if season_type == 'playoffs':
+        active_playoff_teams = get_active_playoff_team_abbreviations()
+
     def process_player(row):
         try:
             player_id = row['PLAYER_ID']
             gp = row['GP']
             stat_total = row[ll_stat]
+
+            # Filtrar: solo jugadores de equipos activos en playoffs
+            if active_playoff_teams is not None and row['TEAM'] not in active_playoff_teams:
+                return None
 
             if is_pct:
                 season_avg = stat_total
