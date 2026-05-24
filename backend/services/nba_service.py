@@ -2,7 +2,7 @@ import warnings
 import threading
 from nba_api.stats.static import players as nba_players
 from nba_api.stats.static import teams as nba_teams
-from nba_api.stats.endpoints import playergamelog, leagueleaders, playoffpicture, commonteamroster
+from nba_api.stats.endpoints import playergamelog, leagueleaders
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import time
 import pandas as pd
@@ -37,30 +37,6 @@ def search_players(name: str):
     matched = [p for p in all_players if name.lower() in p['full_name'].lower()]
     return matched[:10] # Retornar máximo 10 resultados
 
-def get_active_playoff_team_abbreviations():
-    """Devuelve un set de abreviaciones de equipos vivos en playoffs"""
-    try:
-        pp = playoffpicture.PlayoffPicture()
-        dfs = pp.get_data_frames()
-        team_map = {t['id']: t['abbreviation'] for t in nba_teams.get_teams()}
-        active = set()
-        for df_idx in [0, 1]:
-            df = dfs[df_idx]
-            for _, row in df.iterrows():
-                high_id = row['HIGH_SEED_TEAM_ID']
-                low_id = row['LOW_SEED_TEAM_ID']
-                high_wins = row['HIGH_SEED_SERIES_W']
-                high_losses = row['HIGH_SEED_SERIES_L']
-                # High seed eliminado si perdio 4 juegos
-                if high_losses < 4:
-                    active.add(team_map.get(high_id))
-                # Low seed eliminado si el high seed gano 4 juegos
-                if high_wins < 4:
-                    active.add(team_map.get(low_id))
-        return active
-    except Exception as e:
-        print(f"Error getting playoff teams: {e}")
-        return None
 
 def get_all_players_pool(season_type='all'):
     """Obtiene pool de jugadores según tipo de temporada.
@@ -72,31 +48,9 @@ def get_all_players_pool(season_type='all'):
 
 
 def _get_playoff_players_pool():
-    """Obtiene jugadores de equipos vivos en playoffs via CommonTeamRoster."""
-    active_abbrevs = get_active_playoff_team_abbreviations()
-    if not active_abbrevs:
-        return []
-    team_map = {t['id']: t['abbreviation'] for t in nba_teams.get_teams()}
-    active_team_ids = [t['id'] for t in nba_teams.get_teams() if t['abbreviation'] in active_abbrevs]
-
-    pool = []
-    def fetch_roster(tid):
-        try:
-            roster = commonteamroster.CommonTeamRoster(team_id=tid, season='2025-26')
-            df = roster.get_data_frames()[0]
-            return [{
-                "player_id": row['PLAYER_ID'],
-                "name": row['PLAYER'],
-                "team": team_map.get(tid, ""),
-            } for _, row in df.iterrows()]
-        except Exception as e:
-            print(f"Error fetching roster for team {tid}: {e}")
-            return []
-    with ThreadPoolExecutor(max_workers=5) as executor:
-        futures = [executor.submit(fetch_roster, tid) for tid in active_team_ids]
-        for future in as_completed(futures):
-            pool.extend(future.result())
-    return pool
+    """Pool de jugadores activos. El filtro 'está en playoffs' ocurre al revisar si tienen playoff game logs."""
+    all_players = nba_players.get_active_players()
+    return [{"player_id": p["id"], "name": p["full_name"], "team": ""} for p in all_players]
 
 
 def _get_rs_avgs_fallback(player_ids, stat):
