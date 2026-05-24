@@ -13,6 +13,7 @@ def test_trending_items_have_required_fields(client):
         assert "player_id" in item
         assert "name" in item
         assert "hit_rate" in item
+        assert "line" in item
         assert "season_avg" in item
         assert "recent_avg" in item
         assert "direction" in item

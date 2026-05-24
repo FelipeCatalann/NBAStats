@@ -33,13 +33,13 @@ MOCK_GAMES = [
 
 MOCK_TRENDING = [
     {"player_id": 1630166, "name": "Deni Avdija", "team": "POR", "season_avg": 24.2,
-     "recent_avg": 25.2, "hit_rate": 70, "hits": 7, "total_games": 10,
+     "line": 24.5, "recent_avg": 25.2, "hit_rate": 70, "hits": 7, "total_games": 10,
      "delta": 1.0, "direction": "over"},
     {"player_id": 1629029, "name": "Luka Dončić", "team": "LAL", "season_avg": 33.5,
-     "recent_avg": 36.9, "hit_rate": 60, "hits": 6, "total_games": 10,
+     "line": 33.5, "recent_avg": 36.9, "hit_rate": 60, "hits": 6, "total_games": 10,
      "delta": 3.4, "direction": "over"},
     {"player_id": 1630595, "name": "Cade Cunningham", "team": "DET", "season_avg": 23.9,
-     "recent_avg": 27.6, "hit_rate": 60, "hits": 6, "total_games": 10,
+     "line": 23.5, "recent_avg": 27.6, "hit_rate": 60, "hits": 6, "total_games": 10,
      "delta": 3.7, "direction": "over"},
 ]
 

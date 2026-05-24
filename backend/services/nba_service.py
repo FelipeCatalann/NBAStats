@@ -1,5 +1,6 @@
 import warnings
 import threading
+import math
 from nba_api.stats.static import players as nba_players
 from nba_api.stats.static import teams as nba_teams
 from nba_api.stats.endpoints import playergamelog, leagueleaders
@@ -219,6 +220,17 @@ STAT_MAP = {
     'dreb': 'DREB', 'fg_pct': 'FG_PCT', 'fg3_pct': 'FG3_PCT',
 }
 
+def get_prop_line(season_avg):
+    """Convierte promedio de temporada en línea de apuesta estandarizada (múltiplo de 0.5).
+    
+    Simula cómo una casa de apuestas fijaría la línea OVER:
+    - floor(avg) + 0.5, mínimo 0.5
+    - Ej: 0.3 → 0.5, 0.7 → 0.5, 1.5 → 1.5, 2.17 → 2.5
+    """
+    if season_avg <= 0:
+        return 0.5
+    return max(0.5, math.floor(season_avg) + 0.5)
+
 def get_trending_for_stat(stat='pts', sample=10, limit=10, season_type='all'):
     """NBA API fallback: evalua jugadores sin Supabase.
     Para regular/all usa LeagueLeaders top 50.
@@ -245,6 +257,7 @@ def get_trending_for_stat(stat='pts', sample=10, limit=10, season_type='all'):
             gp = row['GP']
             stat_total = row[ll_stat]
             season_avg = stat_total if is_pct else (stat_total / gp if gp > 0 else 0)
+            line = get_prop_line(season_avg)
 
             games = get_player_recent_games(player_id, limit=sample, season_type=season_type)
             if len(games) < 3:
@@ -263,10 +276,10 @@ def get_trending_for_stat(stat='pts', sample=10, limit=10, season_type='all'):
             for game in games:
                 game_val = game.get(stat, 0)
                 if is_under:
-                    if game_val < season_avg:
+                    if game_val < line:
                         hits += 1
                 else:
-                    if game_val > season_avg:
+                    if game_val > line:
                         hits += 1
 
             hit_rate = round((hits / total) * 100) if total > 0 else 0
@@ -277,6 +290,7 @@ def get_trending_for_stat(stat='pts', sample=10, limit=10, season_type='all'):
                 'name': row['PLAYER'],
                 'team': row['TEAM'],
                 'season_avg': round(season_avg, 1),
+                'line': line,
                 'recent_avg': recent_avg,
                 'hit_rate': hit_rate,
                 'hits': hits,
@@ -318,6 +332,7 @@ def _get_trending_playoffs_fallback(stat, sample, limit, is_pct, is_under):
             if pid not in rs_avgs:
                 return None
             season_avg = rs_avgs[pid]["season_avg"]
+            line = get_prop_line(season_avg)
 
             games = get_player_recent_games(pid, limit=sample, season_type='playoffs')
             if len(games) < 3:
@@ -336,10 +351,10 @@ def _get_trending_playoffs_fallback(stat, sample, limit, is_pct, is_under):
             for game in games:
                 game_val = game.get(stat, 0)
                 if is_under:
-                    if game_val < season_avg:
+                    if game_val < line:
                         hits += 1
                 else:
-                    if game_val > season_avg:
+                    if game_val > line:
                         hits += 1
 
             hit_rate = round((hits / total) * 100) if total > 0 else 0
@@ -350,6 +365,7 @@ def _get_trending_playoffs_fallback(stat, sample, limit, is_pct, is_under):
                 'name': rs_avgs[pid]["name"],
                 'team': p["team"],
                 'season_avg': round(season_avg, 1),
+                'line': line,
                 'recent_avg': recent_avg,
                 'hit_rate': hit_rate,
                 'hits': hits,
@@ -411,6 +427,7 @@ def compute_trending_from_data(leaders, stat='pts', sample=10, limit=10, games_b
         try:
             player_id = player["player_id"]
             season_avg = player["season_avg"]
+            line = get_prop_line(season_avg)
 
             if games_by_player is not None:
                 games = games_by_player.get(player_id, [])
@@ -425,10 +442,10 @@ def compute_trending_from_data(leaders, stat='pts', sample=10, limit=10, games_b
             for game in games:
                 game_val = game.get(stat, 0)
                 if is_under:
-                    if game_val < season_avg:
+                    if game_val < line:
                         hits += 1
                 else:
-                    if game_val > season_avg:
+                    if game_val > line:
                         hits += 1
 
             hit_rate = round((hits / total) * 100) if total > 0 else 0
@@ -439,6 +456,7 @@ def compute_trending_from_data(leaders, stat='pts', sample=10, limit=10, games_b
                 'name': player["name"],
                 'team': player.get("team", ""),
                 'season_avg': round(season_avg, 1),
+                'line': line,
                 'recent_avg': recent_avg,
                 'hit_rate': hit_rate,
                 'hits': hits,
