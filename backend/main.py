@@ -43,6 +43,8 @@ def startup():
     db.init_pool()
     if db.is_available():
         db.migrate()
+        # Limpiar cache viejo (antes de versionado _v2)
+        db.clear_old_trending_cache()
         t = threading.Thread(target=worker_loop, daemon=True)
         t.start()
         print("[App] Worker thread started with Supabase", flush=True)
@@ -175,7 +177,7 @@ def get_trending(
     limit: int = Query(10, description="Cantidad de jugadores a retornar"),
     season_type: str = Query('all', description="Tipo de temporada: all, regular, playoffs")
 ):
-    cache_key = f"{stat}_{sample}_{limit}_{season_type}"
+    cache_key = f"{stat}_{sample}_{limit}_{season_type}_v2"
     now = time.time()
 
     # Step 1: cache en memoria (más rápido: <1ms)

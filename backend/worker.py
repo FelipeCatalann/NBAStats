@@ -84,8 +84,8 @@ def refresh_all():
                         leaders_for_trending, stat, sample, TRENDING_LIMIT, games_by_player=db_games
                     )
                     if trending:
-                        db.set_trending_cache(f"{stat}_{sample}_{TRENDING_LIMIT}_all", trending, ttl_minutes=360)
-                        db.set_trending_cache(f"{stat}_{sample}_{TRENDING_LIMIT}_regular", trending, ttl_minutes=360)
+                        db.set_trending_cache(f"{stat}_{sample}_{TRENDING_LIMIT}_all_v2", trending, ttl_minutes=360)
+                        db.set_trending_cache(f"{stat}_{sample}_{TRENDING_LIMIT}_regular_v2", trending, ttl_minutes=360)
             except Exception as e:
                 print(f"[Worker] Error precomputing trending {stat}_{sample}: {e}", flush=True)
 

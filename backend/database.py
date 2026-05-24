@@ -259,9 +259,25 @@ def get_league_leaders(stat_name):
 
 
 def get_trending_from_db(stat, sample=10, limit=10, season_type='all'):
-    cache_key = f"{stat}_{sample}_{limit}_{season_type}"
+    cache_key = f"{stat}_{sample}_{limit}_{season_type}_v2"
     data = get_trending_cache(cache_key)
     return data
+
+
+def clear_old_trending_cache():
+    """Elimina entradas viejas del trending_cache (sin sufijo _v2)."""
+    if not pool:
+        return
+    try:
+        with get_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM trending_cache WHERE cache_key NOT LIKE '%_v2'")
+                conn.commit()
+                deleted = cur.rowcount
+                if deleted > 0:
+                    print(f"[DB] Cleared {deleted} old trending cache entries", flush=True)
+    except Exception as e:
+        print(f"[DB] Error clearing old trending cache: {e}", flush=True)
 
 
 def get_player_avgs_batch(player_ids, season_type='Regular Season'):
