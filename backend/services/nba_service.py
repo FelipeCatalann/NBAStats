@@ -38,7 +38,7 @@ def search_players(name: str):
     return matched[:10] # Retornar máximo 10 resultados
 
 def get_active_playoff_team_abbreviations():
-    """Devuelve un set de abreviaciones de equipos actualmente en playoffs"""
+    """Devuelve un set de abreviaciones de equipos vivos en playoffs"""
     try:
         pp = playoffpicture.PlayoffPicture()
         dfs = pp.get_data_frames()
@@ -47,8 +47,16 @@ def get_active_playoff_team_abbreviations():
         for df_idx in [0, 1]:
             df = dfs[df_idx]
             for _, row in df.iterrows():
-                active.add(team_map.get(row['HIGH_SEED_TEAM_ID']))
-                active.add(team_map.get(row['LOW_SEED_TEAM_ID']))
+                high_id = row['HIGH_SEED_TEAM_ID']
+                low_id = row['LOW_SEED_TEAM_ID']
+                high_wins = row['HIGH_SEED_SERIES_W']
+                high_losses = row['HIGH_SEED_SERIES_L']
+                # High seed eliminado si perdio 4 juegos
+                if high_losses < 4:
+                    active.add(team_map.get(high_id))
+                # Low seed eliminado si el high seed gano 4 juegos
+                if high_wins < 4:
+                    active.add(team_map.get(low_id))
         return active
     except Exception as e:
         print(f"Error getting playoff teams: {e}")
