@@ -6,7 +6,8 @@ import PlayerCard from "@/components/PlayerCard";
 import StatChart from "@/components/StatChart";
 import StatNav from "@/components/StatNav";
 import TrendingGrid from "@/components/TrendingGrid";
-import { Loader2, TrendingUp, ArrowLeft, BarChart3, Activity, Bell, Bookmark } from 'lucide-react';
+import { Loader2, TrendingUp, ArrowLeft, BarChart3, Activity, Bell, Bookmark, Flame } from 'lucide-react';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 
 export default function Home() {
   const [selectedPlayer, setSelectedPlayer] = useState<{id: number, name: string} | null>(null);
@@ -20,6 +21,58 @@ export default function Home() {
 
   const [trendingStat, setTrendingStat] = useState<string>('pts');
   const [trendingSample, setTrendingSample] = useState<number>(10);
+
+  // Estados para Bento Grid y Datos Globales
+  const [trendingPlayers, setTrendingPlayers] = useState<any[]>([]);
+  const [isLoadingTrending, setIsLoadingTrending] = useState(true);
+  const [trendingError, setTrendingError] = useState<string | null>(null);
+  const [leaders, setLeaders] = useState<any[]>([]);
+  const [isLoadingLeaders, setIsLoadingLeaders] = useState(false);
+
+  // Cargar líderes de anotación de la NBA (PTS)
+  useEffect(() => {
+    const fetchLeaders = async () => {
+      setIsLoadingLeaders(true);
+      try {
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+        const res = await fetch(`${apiUrl}/api/leaders`);
+        if (res.ok) {
+          const data = await res.json();
+          setLeaders(data.leaders || []);
+        }
+      } catch (e) {
+        console.error("Error fetching league leaders", e);
+      } finally {
+        setIsLoadingLeaders(false);
+      }
+    };
+    fetchLeaders();
+  }, []);
+
+  // Cargar jugadores en tendencia
+  useEffect(() => {
+    const fetchTrending = async () => {
+      setIsLoadingTrending(true);
+      setTrendingError(null);
+      try {
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+        const res = await fetch(`${apiUrl}/api/trending?stat=${trendingStat}&sample=${trendingSample}&limit=10`);
+        if (res.ok) {
+          const data = await res.json();
+          setTrendingPlayers(data.trending || []);
+        } else {
+          setTrendingError('Error al cargar tendencias');
+        }
+      } catch (e) {
+        setTrendingError('Error de conexion con el servidor');
+      } finally {
+        setIsLoadingTrending(false);
+      }
+    };
+    if (!selectedPlayer) {
+      fetchTrending();
+    }
+  }, [trendingStat, trendingSample, selectedPlayer]);
 
   useEffect(() => {
     if (!selectedPlayer) return;
@@ -141,14 +194,23 @@ export default function Home() {
       <div className="max-w-7xl mx-auto px-4 md:px-8 py-6 space-y-6">
         {/* Trending View */}
         {!selectedPlayer && (
-          <div className="space-y-5 animate-in fade-in slide-in-from-bottom-4 duration-300">
-            <div className="flex items-center gap-3">
-              <TrendingUp className="w-6 h-6 text-hit" />
-              <div>
-                <h2 className="text-xl font-bold text-foreground">Jugadores en Tendencia</h2>
-                <p className="text-xs text-muted-foreground">
-                  Ordenado por hit rate · Últimos {trendingSample} partidos
-                </p>
+          <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
+            {/* Titulo y Categoria Selector */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-hit/10 border border-hit/30 flex items-center justify-center shadow-inner">
+                  <TrendingUp className="w-5 h-5 text-hit" />
+                </div>
+                <div>
+                  <h2 className="text-xl font-black text-foreground">Analíticas y Tendencias</h2>
+                  <p className="text-xs text-muted-foreground">
+                    Datos en tiempo real · NBA Props FeliWesttcp
+                  </p>
+                </div>
+              </div>
+
+              <div className="text-xs text-muted-foreground bg-card/40 border border-border/80 px-3 py-1.5 rounded-xl font-bold self-start md:self-auto">
+                Fórmula de tendencia: <span className="text-hit">Hit Rate %</span> sobre Línea Promedio de Temporada
               </div>
             </div>
 
@@ -159,11 +221,173 @@ export default function Home() {
               onSampleChange={setTrendingSample}
             />
 
-            <TrendingGrid
-              stat={trendingStat}
-              sample={trendingSample}
-              onSelectPlayer={handleSelectPlayer}
-            />
+            {/* Bento Grid Principal */}
+            <div className="grid grid-cols-1 desktop:grid-cols-3 gap-6">
+              
+              {/* Celda 1 (2/3 de ancho en desktop): Gráfico Comparativo Global */}
+              <div className="desktop:col-span-2 bg-card/65 backdrop-blur-md border border-border/80 rounded-2xl p-6 flex flex-col justify-between min-h-[340px]">
+                <div className="flex justify-between items-start mb-4">
+                  <div>
+                    <span className="text-[10px] font-bold text-hit uppercase tracking-widest block mb-1">Comparativa de Tendencia</span>
+                    <h3 className="text-base font-black text-foreground">Top 5 Jugadores — Rendimiento vs Promedio</h3>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      Compara el promedio de los últimos {trendingSample} partidos con el de la temporada.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-4 bg-background/50 border border-border/40 px-3 py-1.5 rounded-xl">
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-2.5 h-2.5 rounded bg-hit shrink-0" />
+                      <span className="text-[10px] font-bold text-muted-foreground">Reciente</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-2.5 h-2.5 rounded bg-muted shrink-0" />
+                      <span className="text-[10px] font-bold text-muted-foreground">Temporada</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="h-56 w-full flex items-center justify-center">
+                  {isLoadingTrending ? (
+                    <div className="flex flex-col items-center justify-center text-muted-foreground space-y-2">
+                      <Loader2 className="w-6 h-6 animate-spin text-hit" />
+                      <span className="text-xs font-semibold">Cargando gráfico...</span>
+                    </div>
+                  ) : trendingPlayers.length > 0 ? (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart 
+                        data={trendingPlayers.slice(0, 5).map(p => ({
+                          name: p.name.split(' ').pop() || p.name,
+                          fullName: p.name,
+                          'Reciente': p.recent_avg,
+                          'Temporada': p.season_avg,
+                        }))}
+                        margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
+                        <XAxis
+                          dataKey="name"
+                          axisLine={false}
+                          tickLine={false}
+                          tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11, fontWeight: 'bold' }}
+                        />
+                        <YAxis
+                          axisLine={false}
+                          tickLine={false}
+                          tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10 }}
+                        />
+                        <Tooltip
+                          cursor={{ fill: 'rgba(255, 255, 255, 0.02)' }}
+                          content={({ active, payload }: any) => {
+                            if (active && payload && payload.length) {
+                              return (
+                                <div className="bg-card border border-border p-3 rounded-xl shadow-2xl backdrop-blur-xl">
+                                  <p className="font-black text-xs text-foreground mb-1.5">{payload[0].payload.fullName}</p>
+                                  <div className="space-y-1">
+                                    <p className="text-xs text-hit font-bold flex justify-between gap-4">
+                                      <span>Reciente (U{trendingSample}):</span>
+                                      <span className="font-black">{payload[0].value}</span>
+                                    </p>
+                                    <p className="text-xs text-muted-foreground font-bold flex justify-between gap-4">
+                                      <span>Temporada:</span>
+                                      <span className="font-bold">{payload[1].value}</span>
+                                    </p>
+                                  </div>
+                                </div>
+                              );
+                            }
+                            return null;
+                          }}
+                        />
+                        <Bar dataKey="Reciente" fill="hsl(var(--hit-green))" radius={[4, 4, 0, 0]} barSize={16} />
+                        <Bar dataKey="Temporada" fill="hsl(var(--muted))" radius={[4, 4, 0, 0]} barSize={16} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <span className="text-xs text-muted-foreground font-semibold">Gráfico no disponible.</span>
+                  )}
+                </div>
+              </div>
+
+              {/* Celda 2 (1/3 de ancho en desktop): Líderes de Anotación (PTS) */}
+              <div className="desktop:col-span-1 bg-card/65 backdrop-blur-md border border-border/80 rounded-2xl p-6 flex flex-col justify-between min-h-[340px]">
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                      <Flame className="w-4 h-4 text-hit" />
+                      <h3 className="font-black text-sm text-foreground uppercase tracking-wider">Líderes de Anotación</h3>
+                    </div>
+                    <span className="text-[10px] bg-secondary text-hit border border-hit/20 px-2 py-0.5 rounded-lg font-bold">PTS</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground leading-normal mb-4">
+                    Líderes generales de la temporada actual.
+                  </p>
+                </div>
+
+                <div className="flex-1 flex flex-col gap-2.5 justify-center">
+                  {isLoadingLeaders ? (
+                    Array.from({ length: 5 }).map((_, idx) => (
+                      <div key={idx} className="flex items-center justify-between p-2.5 rounded-xl border border-border/40 animate-pulse bg-background/30">
+                        <div className="flex items-center gap-3">
+                          <div className="w-5 h-5 rounded bg-muted" />
+                          <div className="w-9 h-9 rounded-full bg-muted" />
+                          <div className="space-y-1.5">
+                            <div className="h-3 bg-muted rounded w-20" />
+                            <div className="h-2 bg-muted rounded w-12" />
+                          </div>
+                        </div>
+                        <div className="h-3 bg-muted rounded w-10" />
+                      </div>
+                    ))
+                  ) : leaders.length > 0 ? (
+                    leaders.slice(0, 5).map((leader, i) => (
+                      <div key={leader.player_id} className="flex items-center justify-between p-2.5 rounded-xl bg-background/45 border border-border/40 hover:border-hit/30 transition-all duration-200">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="w-5 h-5 rounded-md bg-background border border-border text-[9px] font-black text-muted-foreground flex items-center justify-center shrink-0">
+                            #{i + 1}
+                          </span>
+                          <img
+                            src={`https://cdn.nba.com/headshots/nba/latest/260x190/${leader.player_id}.png`}
+                            alt={leader.name}
+                            className="w-9 h-9 rounded-full object-cover border border-border/80 bg-background shrink-0"
+                            loading="lazy"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-xs font-black text-foreground truncate">{leader.name}</p>
+                            <p className="text-[9px] text-muted-foreground font-semibold leading-none mt-0.5">{leader.team} · {leader.gp} PJ</p>
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="text-xs font-black text-hit">{leader.pts_per_game} PPG</p>
+                          <p className="text-[8px] text-muted-foreground font-bold mt-0.5">{leader.pts} PTS</p>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="text-center py-10 text-xs text-muted-foreground">Líderes no disponibles.</div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Grid de Jugadores en Tendencia */}
+            <div className="space-y-4 pt-4">
+              <div className="flex items-center justify-between border-b border-border/50 pb-2">
+                <h3 className="font-black text-sm text-foreground uppercase tracking-wider">
+                  Listado de Tendencias ({trendingPlayers.length} jugadores)
+                </h3>
+                <span className="text-[10px] text-muted-foreground font-bold">
+                  Estadística: {trendingStat.toUpperCase()} · Muestra: U{trendingSample}
+                </span>
+              </div>
+              
+              <TrendingGrid
+                players={trendingPlayers}
+                isLoading={isLoadingTrending}
+                error={trendingError}
+                stat={trendingStat}
+                onSelectPlayer={handleSelectPlayer}
+              />
+            </div>
           </div>
         )}
 

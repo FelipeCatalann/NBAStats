@@ -145,18 +145,22 @@ def get_trending_for_stat(stat='pts', sample=10, limit=10):
             games = get_player_recent_games(player_id, limit=sample)
             if len(games) < 3:
                 return None
-
             hits = 0
             total = len(games)
+            game_results = []
 
             for game in games:
                 game_val = game.get(stat, 0)
+                is_hit = False
                 if is_under:
                     if game_val < season_avg:
                         hits += 1
+                        is_hit = True
                 else:
                     if game_val > season_avg:
                         hits += 1
+                        is_hit = True
+                game_results.append(is_hit)
 
             hit_rate = round((hits / total) * 100) if total > 0 else 0
             recent_avg = round(sum(game.get(stat, 0) for game in games) / total, 1) if total > 0 else 0
@@ -170,6 +174,7 @@ def get_trending_for_stat(stat='pts', sample=10, limit=10):
                 'hit_rate': hit_rate,
                 'hits': hits,
                 'total_games': total,
+                'game_results': game_results,
                 'delta': round(recent_avg - season_avg, 1),
                 'direction': 'under' if is_under else 'over',
             }
@@ -237,15 +242,20 @@ def compute_trending_from_data(leaders, stat='pts', sample=10, limit=10, games_b
 
             hits = 0
             total = len(games)
+            game_results = []
 
             for game in games:
                 game_val = game.get(stat, 0)
+                is_hit = False
                 if is_under:
                     if game_val < season_avg:
                         hits += 1
+                        is_hit = True
                 else:
                     if game_val > season_avg:
                         hits += 1
+                        is_hit = True
+                game_results.append(is_hit)
 
             hit_rate = round((hits / total) * 100) if total > 0 else 0
             recent_avg = round(sum(game.get(stat, 0) for game in games) / total, 1) if total > 0 else 0
@@ -259,6 +269,7 @@ def compute_trending_from_data(leaders, stat='pts', sample=10, limit=10, games_b
                 'hit_rate': hit_rate,
                 'hits': hits,
                 'total_games': total,
+                'game_results': game_results,
                 'delta': round(recent_avg - season_avg, 1),
                 'direction': 'under' if is_under else 'over',
             })

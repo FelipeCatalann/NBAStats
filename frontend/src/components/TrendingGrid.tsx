@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import TrendingCard from './TrendingCard';
 import { Loader2, AlertCircle } from 'lucide-react';
 
@@ -15,11 +15,14 @@ interface TrendingPlayer {
   total_games: number;
   delta: number;
   direction: 'over' | 'under';
+  game_results?: boolean[];
 }
 
 interface TrendingGridProps {
+  players: TrendingPlayer[];
+  isLoading: boolean;
+  error: string | null;
   stat: string;
-  sample: number;
   onSelectPlayer: (player: { id: number; name: string }) => void;
 }
 
@@ -29,53 +32,32 @@ const STAT_LABELS: Record<string, string> = {
   fg_pct: 'FG%', fg3_pct: '3P%',
 };
 
-export default function TrendingGrid({ stat, sample, onSelectPlayer }: TrendingGridProps) {
-  const [players, setPlayers] = useState<TrendingPlayer[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const fetchTrending = async () => {
-      setIsLoading(true);
-      setError(null);
-      try {
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-        const res = await fetch(`${apiUrl}/api/trending?stat=${stat}&sample=${sample}&limit=10`);
-        if (res.ok) {
-          const data = await res.json();
-          setPlayers(data.trending);
-        } else {
-          setError('Error al cargar tendencias');
-        }
-      } catch (e) {
-        setError('Error de conexion con el servidor');
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchTrending();
-  }, [stat, sample]);
-
+export default function TrendingGrid({ players, isLoading, error, stat, onSelectPlayer }: TrendingGridProps) {
   if (isLoading) {
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-        {Array.from({ length: 10 }).map((_, i) => (
-          <div key={i} className="bg-card border border-border rounded-xl p-4 animate-pulse">
-            <div className="flex items-start gap-3 mb-3">
-              <div className="w-10 h-10 rounded-full bg-muted" />
-              <div className="w-14 h-14 rounded-xl bg-muted -ml-1" />
-              <div className="flex-1 space-y-2">
-                <div className="h-3 bg-muted rounded w-3/4" />
-                <div className="h-2 bg-muted rounded w-1/2" />
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div key={i} className="bg-card/45 border border-border/80 rounded-2xl p-5 animate-pulse">
+            <div className="flex items-start gap-4 mb-4">
+              <div className="w-8 h-8 rounded-lg bg-muted" />
+              <div className="w-16 h-16 rounded-xl bg-muted -ml-1" />
+              <div className="flex-1 space-y-2.5">
+                <div className="h-4 bg-muted rounded w-3/4" />
+                <div className="h-2.5 bg-muted rounded w-1/2" />
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-1.5 mb-2.5">
-              <div className="h-14 bg-muted rounded-lg" />
-              <div className="h-14 bg-muted rounded-lg" />
-              <div className="h-14 bg-muted rounded-lg" />
+            <div className="grid grid-cols-3 gap-2 mb-4">
+              <div className="h-12 bg-muted rounded-xl" />
+              <div className="h-12 bg-muted rounded-xl" />
+              <div className="h-12 bg-muted rounded-xl" />
             </div>
-            <div className="h-1.5 bg-muted rounded-full mb-1.5" />
-            <div className="h-2 bg-muted rounded w-1/3" />
+            <div className="h-[1px] bg-border/40 w-full mb-3" />
+            <div className="h-2.5 bg-muted rounded w-1/3 mb-2" />
+            <div className="flex items-center gap-1.5">
+              {Array.from({ length: 10 }).map((_, j) => (
+                <div key={j} className="w-2.5 h-2.5 rounded-full bg-muted shrink-0" />
+              ))}
+            </div>
           </div>
         ))}
       </div>
@@ -84,20 +66,20 @@ export default function TrendingGrid({ stat, sample, onSelectPlayer }: TrendingG
 
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
+      <div className="flex flex-col items-center justify-center py-20 text-muted-foreground bg-card/20 border border-border/50 rounded-2xl">
         <AlertCircle className="w-10 h-10 mb-4 text-miss" />
         <p className="text-lg font-bold text-foreground">{error}</p>
-        <p className="text-sm mt-1 text-muted-foreground">Reintentando en unos momentos...</p>
+        <p className="text-sm mt-1 text-muted-foreground">Verifica la conexión del backend o recarga.</p>
       </div>
     );
   }
 
   if (players.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
+      <div className="flex flex-col items-center justify-center py-20 text-muted-foreground bg-card/20 border border-border/50 rounded-2xl">
         <Loader2 className="w-10 h-10 animate-spin mb-4" />
         <p className="text-lg font-bold text-foreground">No hay datos disponibles</p>
-        <p className="text-sm mt-1 text-muted-foreground">Intenta con otra estadistica o muestra</p>
+        <p className="text-sm mt-1 text-muted-foreground">Intenta con otra estadística o muestra.</p>
       </div>
     );
   }
@@ -107,7 +89,7 @@ export default function TrendingGrid({ stat, sample, onSelectPlayer }: TrendingG
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
       {players.map((player, i) => (
-        <div key={player.player_id} className="animate-in fade-in slide-in-from-bottom-2 duration-300" style={{ animationDelay: `${i * 40}ms` }}>
+        <div key={player.player_id} className="animate-in fade-in slide-in-from-bottom-2 duration-300" style={{ animationDelay: `${i * 30}ms` }}>
           <TrendingCard
             player={player}
             rank={i + 1}
