@@ -1,8 +1,8 @@
 import warnings
 import threading
-from nba_api.stats.static import players
-from nba_api.stats.endpoints import playergamelog, leagueleaders, playoffpicture
+from nba_api.stats.static import players as nba_players
 from nba_api.stats.static import teams as nba_teams
+from nba_api.stats.endpoints import playergamelog, leagueleaders, playoffpicture, commonteamroster
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import time
 import pandas as pd
@@ -32,7 +32,7 @@ def warmup_session():
 
 def search_players(name: str):
     """Busca jugadores activos por nombre"""
-    all_players = players.get_active_players()
+    all_players = nba_players.get_active_players()
     # Filtrar jugadores cuyo nombre coincida parcialmente
     matched = [p for p in all_players if name.lower() in p['full_name'].lower()]
     return matched[:10] # Retornar máximo 10 resultados
@@ -61,6 +61,68 @@ def get_active_playoff_team_abbreviations():
     except Exception as e:
         print(f"Error getting playoff teams: {e}")
         return None
+
+def get_all_players_pool(season_type='all'):
+    """Obtiene pool de jugadores según tipo de temporada.
+    Retorna lista de {player_id, name, team}."""
+    if season_type == 'playoffs':
+        return _get_playoff_players_pool()
+    all_players = nba_players.get_active_players()
+    return [{"player_id": p["id"], "name": p["full_name"], "team": ""} for p in all_players]
+
+
+def _get_playoff_players_pool():
+    """Obtiene jugadores de equipos vivos en playoffs via CommonTeamRoster."""
+    active_abbrevs = get_active_playoff_team_abbreviations()
+    if not active_abbrevs:
+        return []
+    team_map = {t['id']: t['abbreviation'] for t in nba_teams.get_teams()}
+    active_team_ids = [t['id'] for t in nba_teams.get_teams() if t['abbreviation'] in active_abbrevs]
+
+    pool = []
+    def fetch_roster(tid):
+        try:
+            roster = commonteamroster.CommonTeamRoster(team_id=tid, season='2025-26')
+            df = roster.get_data_frames()[0]
+            return [{
+                "player_id": row['PLAYER_ID'],
+                "name": row['PLAYER'],
+                "team": team_map.get(tid, ""),
+            } for _, row in df.iterrows()]
+        except Exception as e:
+            print(f"Error fetching roster for team {tid}: {e}")
+            return []
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        futures = [executor.submit(fetch_roster, tid) for tid in active_team_ids]
+        for future in as_completed(futures):
+            pool.extend(future.result())
+    return pool
+
+
+def _get_rs_avgs_fallback(player_ids, stat):
+    """Obtiene season avgs de RS desde LeagueLeaders (fallback, sin Supabase)."""
+    ll_stat = STAT_MAP.get(stat, 'PTS')
+    is_pct = stat.endswith('_pct')
+    try:
+        leaders = leagueleaders.LeagueLeaders(season='2025-26', stat_category_abbreviation=ll_stat)
+        df = leaders.get_data_frames()[0]
+        result = {}
+        for _, row in df.iterrows():
+            pid = row['PLAYER_ID']
+            if pid in player_ids:
+                gp = row['GP']
+                stat_total = row[ll_stat]
+                season_avg = stat_total if is_pct else (stat_total / gp if gp > 0 else 0)
+                result[pid] = {
+                    "season_avg": season_avg,
+                    "name": row['PLAYER'],
+                    "team": row['TEAM'],
+                }
+        return result
+    except Exception as e:
+        print(f"Error fetching RS avgs fallback: {e}")
+        return {}
+
 
 def get_top_5_leaders():
     """Obtiene los 5 jugadores líderes en puntos de la temporada actual"""
@@ -149,46 +211,36 @@ STAT_MAP = {
 }
 
 def get_trending_for_stat(stat='pts', sample=10, limit=10, season_type='all'):
-    """Obtiene jugadores en tendencia (mejor hit rate) para una estadística"""
+    """NBA API fallback: evalua jugadores sin Supabase.
+    Para regular/all usa LeagueLeaders top 50.
+    Para playoffs usa CommonTeamRoster + playoff game logs."""
     ll_stat = STAT_MAP.get(stat, 'PTS')
     is_pct = stat.endswith('_pct')
     is_under = stat == 'tov'
 
+    if season_type == 'playoffs':
+        return _get_trending_playoffs_fallback(stat, sample, limit, is_pct, is_under)
+
+    results = []
     try:
         leaders = leagueleaders.LeagueLeaders(season='2025-26', stat_category_abbreviation=ll_stat)
         df = leaders.get_data_frames()[0]
-        top = df.head(30)
+        top = df.head(50)
     except Exception as e:
         print(f"Error fetching league leaders for {ll_stat}: {e}")
         return []
-
-    results = []
-
-    # Obtener equipos activos en playoffs una sola vez (si aplica)
-    active_playoff_teams = None
-    if season_type == 'playoffs':
-        active_playoff_teams = get_active_playoff_team_abbreviations()
 
     def process_player(row):
         try:
             player_id = row['PLAYER_ID']
             gp = row['GP']
             stat_total = row[ll_stat]
-
-            # Filtrar: solo jugadores de equipos activos en playoffs
-            if active_playoff_teams is not None and row['TEAM'] not in active_playoff_teams:
-                return None
-
-            if is_pct:
-                season_avg = stat_total
-            else:
-                season_avg = stat_total / gp if gp > 0 else 0
+            season_avg = stat_total if is_pct else (stat_total / gp if gp > 0 else 0)
 
             games = get_player_recent_games(player_id, limit=sample, season_type=season_type)
             if len(games) < 3:
                 return None
 
-            # Recency filter: skip players whose most recent game is > 14 days old
             try:
                 from datetime import datetime
                 latest_game = datetime.strptime(games[0]['game_date'], '%b %d, %Y')
@@ -199,7 +251,6 @@ def get_trending_for_stat(stat='pts', sample=10, limit=10, season_type='all'):
 
             hits = 0
             total = len(games)
-
             for game in games:
                 game_val = game.get(stat, 0)
                 if is_under:
@@ -230,6 +281,79 @@ def get_trending_for_stat(stat='pts', sample=10, limit=10, season_type='all'):
 
     with ThreadPoolExecutor(max_workers=5) as executor:
         futures = [executor.submit(process_player, row) for _, row in top.iterrows()]
+        for future in as_completed(futures):
+            result = future.result()
+            if result:
+                results.append(result)
+
+    results.sort(key=lambda x: x['hit_rate'], reverse=True)
+    return results[:limit]
+
+
+def _get_trending_playoffs_fallback(stat, sample, limit, is_pct, is_under):
+    """Fallback de playoffs sin Supabase: CommonTeamRoster + playoff game logs."""
+    pool = _get_playoff_players_pool()
+    if not pool:
+        return []
+
+    player_ids = [p["player_id"] for p in pool]
+    rs_avgs = _get_rs_avgs_fallback(set(player_ids), stat)
+    if not rs_avgs:
+        return []
+
+    results = []
+
+    def process_playoff_player(p):
+        try:
+            pid = p["player_id"]
+            if pid not in rs_avgs:
+                return None
+            season_avg = rs_avgs[pid]["season_avg"]
+
+            games = get_player_recent_games(pid, limit=sample, season_type='playoffs')
+            if len(games) < 3:
+                return None
+
+            try:
+                from datetime import datetime
+                latest_game = datetime.strptime(games[0]['game_date'], '%b %d, %Y')
+                if (datetime.now() - latest_game).days > 14:
+                    return None
+            except Exception:
+                pass
+
+            hits = 0
+            total = len(games)
+            for game in games:
+                game_val = game.get(stat, 0)
+                if is_under:
+                    if game_val < season_avg:
+                        hits += 1
+                else:
+                    if game_val > season_avg:
+                        hits += 1
+
+            hit_rate = round((hits / total) * 100) if total > 0 else 0
+            recent_avg = round(sum(game.get(stat, 0) for game in games) / total, 1) if total > 0 else 0
+
+            return {
+                'player_id': pid,
+                'name': rs_avgs[pid]["name"],
+                'team': p["team"],
+                'season_avg': round(season_avg, 1),
+                'recent_avg': recent_avg,
+                'hit_rate': hit_rate,
+                'hits': hits,
+                'total_games': total,
+                'delta': round(recent_avg - season_avg, 1),
+                'direction': 'under' if is_under else 'over',
+            }
+        except Exception as e:
+            print(f"Error processing playoff player {p.get('name', '?')}: {e}")
+            return None
+
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        futures = [executor.submit(process_playoff_player, p) for p in pool]
         for future in as_completed(futures):
             result = future.result()
             if result:

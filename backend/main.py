@@ -102,16 +102,58 @@ def get_last_10(request: Request, player_id: int):
 trending_cache = {}
 TRENDING_CACHE_TTL = 300  # 5 minutos
 
-def get_trending_from_supabase(stat, sample, limit):
+def get_trending_from_supabase(stat, sample, limit, season_type='all'):
     try:
-        leaders = db.get_league_leaders(stat)
-        if not leaders:
-            print(f"[Trending] No league leaders for {stat}", flush=True)
+        pool = nba_service.get_all_players_pool(season_type)
+        if not pool:
+            print(f"[Trending] Empty pool for {season_type}", flush=True)
             return None
-        player_ids = [p["player_id"] for p in leaders]
-        games_by_player = db.get_game_logs_batch(player_ids, limit=sample)
+
+        player_ids = [p["player_id"] for p in pool]
+
+        # Determinar qué season_type usar para promedios y game logs
+        if season_type == 'playoffs':
+            avgs_season_type = 'Regular Season'
+            gl_season_type = 'Playoffs'
+        elif season_type == 'regular':
+            avgs_season_type = 'Regular Season'
+            gl_season_type = 'Regular Season'
+        else:
+            avgs_season_type = 'Regular Season'
+            gl_season_type = None  # Todos los season_types
+
+        db_avgs = db.get_player_avgs_batch(player_ids, avgs_season_type)
+        if not db_avgs:
+            print(f"[Trending] No avgs in DB for {season_type}", flush=True)
+            return None
+
+        db_games = db.get_game_logs_batch(player_ids, limit=sample, season_type=gl_season_type)
+        if not db_games:
+            print(f"[Trending] No games in DB for {season_type}", flush=True)
+            return None
+
+        # Construir lista tipo leaders con season_avg desde DB
+        leaders = []
+        for p in pool:
+            pid = p["player_id"]
+            avg_data = db_avgs.get(pid)
+            if not avg_data:
+                continue
+            season_avg = avg_data.get(f"{stat}_avg", 0)
+            if not season_avg or season_avg == 0:
+                continue
+            leaders.append({
+                "player_id": pid,
+                "name": p["name"],
+                "team": p.get("team", ""),
+                "season_avg": season_avg,
+            })
+
+        if not leaders:
+            return None
+
         result = nba_service.compute_trending_from_data(
-            leaders, stat, sample, limit, games_by_player=games_by_player
+            leaders, stat, sample, limit, games_by_player=db_games
         )
         return result
     except Exception as e:
@@ -135,16 +177,16 @@ def get_trending(
     if cached and (now - cached['timestamp']) < TRENDING_CACHE_TTL:
         return {"trending": cached['data'], "source": "memory_cache"}
 
-    # Steps 2 & 3: Supabase (solo para season_type='all', que es lo precomputado)
-    if season_type == 'all' and db.is_available():
+    # Steps 2 & 3: Supabase
+    if db.is_available():
         # Step 2: trending_cache precomputado en DB (~500ms)
-        data = db.get_trending_from_db(stat, sample, limit)
+        data = db.get_trending_from_db(stat, sample, limit, season_type)
         if data:
             trending_cache[cache_key] = {'data': data, 'timestamp': now}
             return {"trending": data, "source": "trending_cache"}
 
         # Step 3: compute desde Supabase sobre la marcha (~3-4s)
-        data = get_trending_from_supabase(stat, sample, limit)
+        data = get_trending_from_supabase(stat, sample, limit, season_type)
         if data:
             trending_cache[cache_key] = {'data': data, 'timestamp': now}
             return {"trending": data, "source": "supabase_computed"}

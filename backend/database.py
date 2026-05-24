@@ -148,22 +148,35 @@ def get_game_logs(player_id, limit=30):
         return None
 
 
-def get_game_logs_batch(player_ids, limit=30):
-    """Obtiene game logs para múltiples jugadores en una sola consulta."""
+def get_game_logs_batch(player_ids, limit=30, season_type=None):
+    """Obtiene game logs para múltiples jugadores en una sola consulta.
+    Si season_type se omite, devuelve todos los season_types."""
     if not pool or not player_ids:
         return {}
     try:
         with get_conn() as conn:
             with conn.cursor() as cur:
-                cur.execute("""
-                    SELECT * FROM (
-                        SELECT *, ROW_NUMBER() OVER (
-                            PARTITION BY player_id ORDER BY game_date DESC
-                        ) as rn
-                        FROM game_logs
-                        WHERE player_id = ANY(%s)
-                    ) sub WHERE rn <= %s
-                """, (list(player_ids), limit))
+                if season_type:
+                    cur.execute("""
+                        SELECT * FROM (
+                            SELECT *, ROW_NUMBER() OVER (
+                                PARTITION BY player_id ORDER BY game_date DESC
+                            ) as rn
+                            FROM game_logs
+                            WHERE player_id = ANY(%s)
+                                AND season_type = %s
+                        ) sub WHERE rn <= %s
+                    """, (list(player_ids), season_type, limit))
+                else:
+                    cur.execute("""
+                        SELECT * FROM (
+                            SELECT *, ROW_NUMBER() OVER (
+                                PARTITION BY player_id ORDER BY game_date DESC
+                            ) as rn
+                            FROM game_logs
+                            WHERE player_id = ANY(%s)
+                        ) sub WHERE rn <= %s
+                    """, (list(player_ids), limit))
                 rows = cur.fetchall()
                 if not rows:
                     return {}
@@ -245,7 +258,52 @@ def get_league_leaders(stat_name):
         return None
 
 
-def get_trending_from_db(stat, sample=10, limit=10):
-    cache_key = f"{stat}_{sample}_{limit}"
+def get_trending_from_db(stat, sample=10, limit=10, season_type='all'):
+    cache_key = f"{stat}_{sample}_{limit}_{season_type}"
     data = get_trending_cache(cache_key)
     return data
+
+
+def get_player_avgs_batch(player_ids, season_type='Regular Season'):
+    """Obtiene promedios de temporada para múltiples jugadores en 1 query."""
+    if not pool or not player_ids:
+        return {}
+    try:
+        with get_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    SELECT player_id,
+                        AVG(pts) AS pts_avg,
+                        AVG(reb) AS reb_avg,
+                        AVG(ast) AS ast_avg,
+                        AVG(stl) AS stl_avg,
+                        AVG(blk) AS blk_avg,
+                        AVG(fg3m) AS fg3m_avg,
+                        AVG(tov) AS tov_avg,
+                        AVG(fgm) AS fgm_avg,
+                        AVG(fga) AS fga_avg,
+                        AVG(ftm) AS ftm_avg,
+                        AVG(fta) AS fta_avg,
+                        AVG(oreb) AS oreb_avg,
+                        AVG(dreb) AS dreb_avg,
+                        AVG(fg_pct) AS fg_pct_avg,
+                        AVG(fg3_pct) AS fg3_pct_avg
+                    FROM game_logs
+                    WHERE player_id = ANY(%s)
+                        AND season = '2025-26'
+                        AND season_type = %s
+                    GROUP BY player_id
+                """, (list(player_ids), season_type))
+                rows = cur.fetchall()
+                if not rows:
+                    return {}
+                cols = [desc[0] for desc in cur.description]
+                result = {}
+                for row in rows:
+                    row_dict = dict(zip(cols, row))
+                    pid = row_dict.pop("player_id")
+                    result[pid] = row_dict
+                return result
+    except Exception as e:
+        print(f"[DB] Error getting player avgs batch: {e}")
+        return {}

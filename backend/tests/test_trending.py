@@ -32,7 +32,7 @@ def test_trending_with_reb_stat(client):
 
 def test_trending_with_invalid_stat_fallsback(client, monkeypatch):
     import services.nba_service as nba_service
-    monkeypatch.setattr(nba_service, "get_trending_for_stat", lambda stat='pts', sample=10, limit=10: [])
+    monkeypatch.setattr(nba_service, "get_trending_for_stat", lambda stat='pts', sample=10, limit=10, season_type='all': [])
     response = client.get("/api/trending?stat=invalid")
     assert response.status_code == 404
 
@@ -49,14 +49,32 @@ def test_trending_from_supabase_computed_when_cache_miss(client, monkeypatch):
     import main
     import database as db
     import services.nba_service as nba_service
-    from tests.conftest import MOCK_TRENDING
+    from tests.conftest import MOCK_TRENDING, MOCK_PLAYERS
 
     monkeypatch.setattr(main, "trending_cache", {})
     monkeypatch.setattr(db, "is_available", lambda: True)
     monkeypatch.setattr(db, "get_trending_from_db", lambda *a, **kw: None)
-    monkeypatch.setattr(db, "get_league_leaders", lambda *a, **kw: [
-        {"player_id": 1629029, "name": "Luka Dončić", "season_avg": 33.5}
-    ])
+
+    MOCK_POOL = [
+        {"player_id": p["id"], "name": p["full_name"], "team": ""}
+        for p in MOCK_PLAYERS
+    ]
+    monkeypatch.setattr(nba_service, "get_all_players_pool", lambda season_type='all': MOCK_POOL)
+
+    MOCK_AVGS = {
+        2544: {"pts_avg": 25.0},
+        1629029: {"pts_avg": 33.5},
+        201935: {"pts_avg": 22.0},
+    }
+    monkeypatch.setattr(db, "get_player_avgs_batch", lambda *a, **kw: MOCK_AVGS)
+
+    MOCK_GAMES_BY_PLAYER = {
+        2544: [{"pts": 27}, {"pts": 24}, {"pts": 30}],
+        1629029: [{"pts": 35}, {"pts": 38}, {"pts": 32}],
+        201935: [{"pts": 25}, {"pts": 20}, {"pts": 28}],
+    }
+    monkeypatch.setattr(db, "get_game_logs_batch", lambda *a, **kw: MOCK_GAMES_BY_PLAYER)
+
     monkeypatch.setattr(nba_service, "compute_trending_from_data",
                         lambda *a, **kw: MOCK_TRENDING)
 

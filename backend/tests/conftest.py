@@ -65,7 +65,7 @@ def mock_all_external(monkeypatch):
     monkeypatch.setattr(nba_service, "search_players", lambda name: MOCK_PLAYERS)
     monkeypatch.setattr(nba_service, "get_top_5_leaders", lambda: MOCK_LEADERS)
     monkeypatch.setattr(nba_service, "get_player_recent_games", lambda pid, limit=30: MOCK_GAMES)
-    monkeypatch.setattr(nba_service, "get_trending_for_stat", lambda stat='pts', sample=10, limit=10: MOCK_TRENDING)
+    monkeypatch.setattr(nba_service, "get_trending_for_stat", lambda stat='pts', sample=10, limit=10, season_type='all': MOCK_TRENDING)
 
 
 @pytest.fixture

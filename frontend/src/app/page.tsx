@@ -20,7 +20,13 @@ export default function Home() {
 
   const [trendingStat, setTrendingStat] = useState<string>('pts');
   const [trendingSample, setTrendingSample] = useState<number>(10);
-  const [trendingSeasonType, setTrendingSeasonType] = useState<string>('all');
+  const [trendingSeasonType, setTrendingSeasonType] = useState<string>(() => {
+    const now = new Date();
+    const m = now.getMonth() + 1;
+    const d = now.getDate();
+    if ((m === 4 && d >= 15) || m === 5 || m === 6) return 'playoffs';
+    return 'regular';
+  });
 
   useEffect(() => {
     if (!selectedPlayer) return;

@@ -76,7 +76,7 @@ export default function StatNav({ activeStat, sample, onStatChange, onSampleChan
       <div className="flex items-center gap-2">
         <span className="text-[10px] desktop:text-xs font-bold text-muted-foreground uppercase tracking-wider">Temporada:</span>
         <div className="flex bg-card border border-border/60 rounded-lg p-0.5 gap-0.5">
-          {['all', 'regular', 'playoffs'].map((t) => (
+          {['regular', 'playoffs'].map((t) => (
             <button
               key={t}
               onClick={() => onSeasonTypeChange(t)}
@@ -86,7 +86,7 @@ export default function StatNav({ activeStat, sample, onStatChange, onSampleChan
                   : 'text-muted-foreground font-semibold hover:text-foreground'
               }`}
             >
-              {t === 'all' ? 'Todo' : t === 'regular' ? 'Regular' : 'Playoffs'}
+              {t === 'regular' ? 'Regular' : 'Playoffs'}
             </button>
           ))}
         </div>
