@@ -9,7 +9,7 @@ import time
 import threading
 from services import nba_service
 import database as db
-from worker import worker_loop
+from worker import worker_loop, refresh_all
 
 # Hide docs in production
 environment = os.getenv("ENVIRONMENT", "development")
@@ -30,7 +30,7 @@ app.add_exception_handler(429, _rate_limit_exceeded_handler)
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[FRONTEND_URL],
+    allow_origins=[FRONTEND_URL, "http://host.docker.internal:3000"],
     allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
@@ -43,9 +43,14 @@ def startup():
     db.init_pool()
     if db.is_available():
         db.migrate()
-        t = threading.Thread(target=worker_loop, daemon=True)
-        t.start()
-        print("[App] Worker thread started with Supabase", flush=True)
+        # Limpiar cache viejo (antes de versionado _v2)
+        db.clear_old_trending_cache()
+        if os.getenv("RUN_WORKER_THREAD", "1") != "0":
+            t = threading.Thread(target=worker_loop, daemon=True)
+            t.start()
+            print("[App] Worker thread started with Supabase", flush=True)
+        else:
+            print("[App] Worker thread disabled (RUN_WORKER_THREAD=0); use /api/cron/refresh", flush=True)
     else:
         print("[App] Supabase not configured, using direct NBA API", flush=True)
 
@@ -68,9 +73,19 @@ def search_players(request: Request, q: str):
 
 @app.get("/api/leaders")
 @limiter.limit("60/minute")
-def get_leaders(request: Request):
-    leaders = nba_service.get_top_5_leaders()
-    return {"leaders": leaders}
+def get_leaders(request: Request, stat: str = "pts"):
+    leaders = db.get_league_leaders(stat)
+    if leaders:
+        return {"leaders": leaders[:5], "source": "db"}
+    leaders = nba_service.get_league_leaders_for_stat(stat, limit=5)
+    return {"leaders": leaders, "source": "nba_api"}
+
+@app.get("/api/meta")
+def get_meta():
+    meta = db.get_meta()
+    if not meta:
+        return {"last_update": None, "last_game_date": None}
+    return meta
 
 @app.get("/api/players/{player_id}/games")
 @limiter.limit("60/minute")
@@ -102,16 +117,64 @@ def get_last_10(request: Request, player_id: int):
 trending_cache = {}
 TRENDING_CACHE_TTL = 300  # 5 minutos
 
-def get_trending_from_supabase(stat, sample, limit):
+def get_trending_from_supabase(stat, sample, limit, season_type='all'):
     try:
-        leaders = db.get_league_leaders(stat)
-        if not leaders:
-            print(f"[Trending] No league leaders for {stat}", flush=True)
+        pool = nba_service.get_all_players_pool(season_type)
+        if not pool:
+            print(f"[Trending] Empty pool for {season_type}", flush=True)
             return None
-        player_ids = [p["player_id"] for p in leaders]
-        games_by_player = db.get_game_logs_batch(player_ids, limit=sample)
+
+        player_ids = [p["player_id"] for p in pool]
+
+        # Determinar qué season_type usar para promedios y game logs
+        if season_type == 'playoffs':
+            avgs_season_type = 'Regular Season'
+            gl_season_type = 'Playoffs'
+        elif season_type == 'regular':
+            avgs_season_type = 'Regular Season'
+            gl_season_type = 'Regular Season'
+        else:
+            avgs_season_type = 'Regular Season'
+            gl_season_type = None  # Todos los season_types
+
+        db_avgs = db.get_player_avgs_batch(player_ids, avgs_season_type)
+        if not db_avgs:
+            # Fallback: intentar sin filtro de season_type (datos viejos sin season_type)
+            db_avgs = db.get_player_avgs_batch(player_ids, None)
+        if not db_avgs:
+            print(f"[Trending] No avgs in DB for {season_type}", flush=True)
+            return None
+
+        db_games = db.get_game_logs_batch(player_ids, limit=sample, season_type=gl_season_type)
+        if not db_games and gl_season_type is not None:
+            # Fallback: intentar sin filtro de season_type
+            db_games = db.get_game_logs_batch(player_ids, limit=sample, season_type=None)
+        if not db_games:
+            print(f"[Trending] No games in DB for {season_type}", flush=True)
+            return None
+
+        # Construir lista tipo leaders con season_avg desde DB
+        leaders = []
+        for p in pool:
+            pid = p["player_id"]
+            avg_data = db_avgs.get(pid)
+            if not avg_data:
+                continue
+            season_avg = avg_data.get(f"{stat}_avg", 0)
+            if not season_avg or season_avg == 0:
+                continue
+            leaders.append({
+                "player_id": pid,
+                "name": p["name"],
+                "team": p.get("team", ""),
+                "season_avg": season_avg,
+            })
+
+        if not leaders:
+            return None
+
         result = nba_service.compute_trending_from_data(
-            leaders, stat, sample, limit, games_by_player=games_by_player
+            leaders, stat, sample, limit, games_by_player=db_games
         )
         return result
     except Exception as e:
@@ -124,9 +187,10 @@ def get_trending(
     request: Request,
     stat: str = Query('pts', description="Estadística (pts, reb, ast, stl, blk, fg3m, tov, etc.)"),
     sample: int = Query(10, description="Cantidad de partidos recientes a evaluar"),
-    limit: int = Query(10, description="Cantidad de jugadores a retornar")
+    limit: int = Query(10, description="Cantidad de jugadores a retornar"),
+    season_type: str = Query('all', description="Tipo de temporada: all, regular, playoffs")
 ):
-    cache_key = f"{stat}_{sample}_{limit}"
+    cache_key = f"{stat}_{sample}_{limit}_{season_type}_v2"
     now = time.time()
 
     # Step 1: cache en memoria (más rápido: <1ms)
@@ -134,21 +198,22 @@ def get_trending(
     if cached and (now - cached['timestamp']) < TRENDING_CACHE_TTL:
         return {"trending": cached['data'], "source": "memory_cache"}
 
+    # Steps 2 & 3: Supabase
     if db.is_available():
         # Step 2: trending_cache precomputado en DB (~500ms)
-        data = db.get_trending_from_db(stat, sample, limit)
+        data = db.get_trending_from_db(stat, sample, limit, season_type)
         if data:
             trending_cache[cache_key] = {'data': data, 'timestamp': now}
             return {"trending": data, "source": "trending_cache"}
 
         # Step 3: compute desde Supabase sobre la marcha (~3-4s)
-        data = get_trending_from_supabase(stat, sample, limit)
+        data = get_trending_from_supabase(stat, sample, limit, season_type)
         if data:
             trending_cache[cache_key] = {'data': data, 'timestamp': now}
             return {"trending": data, "source": "supabase_computed"}
 
-    # Step 4: NBA API directa (lento: ~6s, último recurso)
-    trending = nba_service.get_trending_for_stat(stat=stat, sample=sample, limit=limit)
+    # Step 4: NBA API directa (funciona con todos los season_type)
+    trending = nba_service.get_trending_for_stat(stat=stat, sample=sample, limit=limit, season_type=season_type)
     if not trending:
         raise HTTPException(status_code=404, detail="No se pudieron obtener datos de tendencias")
 
@@ -158,6 +223,46 @@ def get_trending(
     }
 
     return {"trending": trending, "source": "nba_api"}
+
+# ---- Cron refresh (GCP Cloud Scheduler) ----
+refresh_lock = threading.Lock()
+
+
+def _verify_oidc_token(bearer_token, audience):
+    """Valida un JWT OIDC de Cloud Scheduler contra Google JWKS."""
+    try:
+        from google.oauth2 import id_token
+        from google.auth.transport import requests as google_requests
+        id_token.verify_oauth2_token(bearer_token, google_requests.Request(), audience=audience)
+        return True
+    except Exception:
+        return False
+
+
+@app.get("/api/cron/refresh")
+@limiter.limit("10/minute")
+def cron_refresh(request: Request):
+    cron_token = os.getenv("CRON_TOKEN", "")
+    if not cron_token:
+        raise HTTPException(status_code=403, detail="Cron endpoint not configured")
+    if request.headers.get("X-Cron-Token") != cron_token:
+        raise HTTPException(status_code=403, detail="Invalid cron token")
+
+    if os.getenv("CRON_REQUIRE_OIDC", "0") == "1":
+        audience = f"{request.base_url}api/cron/refresh"
+        bearer = request.headers.get("Authorization", "")
+        if not bearer.startswith("Bearer ") or not _verify_oidc_token(bearer[7:], audience):
+            raise HTTPException(status_code=401, detail="Invalid OIDC token")
+
+    if not refresh_lock.acquire(blocking=False):
+        return {"status": "already_running"}
+
+    try:
+        start = time.time()
+        refresh_all()
+        return {"status": "ok", "elapsed_s": round(time.time() - start, 1)}
+    finally:
+        refresh_lock.release()
 
 if __name__ == "__main__":
     reload_enabled = os.getenv("ENVIRONMENT") != "production"

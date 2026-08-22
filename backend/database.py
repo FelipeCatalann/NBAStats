@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-DB_URL = os.getenv("SUPABASE_DB_URL", "")
+DB_URL = os.getenv("DATABASE_URL", "") or os.getenv("SUPABASE_DB_URL", "")
 pool = None
 
 
@@ -130,7 +130,7 @@ def get_game_logs(player_id, limit=30):
                 cur.execute("""
                     SELECT * FROM game_logs
                     WHERE player_id = %s
-                    ORDER BY game_date DESC
+                    ORDER BY TO_DATE(game_date, 'Mon DD, YYYY') DESC
                     LIMIT %s
                 """, (player_id, limit))
                 rows = cur.fetchall()
@@ -148,22 +148,35 @@ def get_game_logs(player_id, limit=30):
         return None
 
 
-def get_game_logs_batch(player_ids, limit=30):
-    """Obtiene game logs para múltiples jugadores en una sola consulta."""
+def get_game_logs_batch(player_ids, limit=30, season_type=None):
+    """Obtiene game logs para múltiples jugadores en una sola consulta.
+    Si season_type se omite, devuelve todos los season_types."""
     if not pool or not player_ids:
         return {}
     try:
         with get_conn() as conn:
             with conn.cursor() as cur:
-                cur.execute("""
-                    SELECT * FROM (
-                        SELECT *, ROW_NUMBER() OVER (
-                            PARTITION BY player_id ORDER BY game_date DESC
-                        ) as rn
-                        FROM game_logs
-                        WHERE player_id = ANY(%s)
-                    ) sub WHERE rn <= %s
-                """, (list(player_ids), limit))
+                if season_type:
+                    cur.execute("""
+                        SELECT * FROM (
+                            SELECT *, ROW_NUMBER() OVER (
+                                PARTITION BY player_id ORDER BY TO_DATE(game_date, 'Mon DD, YYYY') DESC
+                            ) as rn
+                            FROM game_logs
+                            WHERE player_id = ANY(%s)
+                                AND season_type = %s
+                        ) sub WHERE rn <= %s
+                    """, (list(player_ids), season_type, limit))
+                else:
+                    cur.execute("""
+                        SELECT * FROM (
+                            SELECT *, ROW_NUMBER() OVER (
+                                PARTITION BY player_id ORDER BY TO_DATE(game_date, 'Mon DD, YYYY') DESC
+                            ) as rn
+                            FROM game_logs
+                            WHERE player_id = ANY(%s)
+                        ) sub WHERE rn <= %s
+                    """, (list(player_ids), limit))
                 rows = cur.fetchall()
                 if not rows:
                     return {}
@@ -245,7 +258,115 @@ def get_league_leaders(stat_name):
         return None
 
 
-def get_trending_from_db(stat, sample=10, limit=10):
-    cache_key = f"{stat}_{sample}_{limit}"
+def get_meta():
+    if not pool:
+        return None
+    try:
+        with get_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT MAX(updated_at) FROM league_leaders")
+                last_update = cur.fetchone()[0]
+                cur.execute("SELECT MAX(TO_DATE(game_date, 'Mon DD, YYYY')) FROM game_logs")
+                last_game = cur.fetchone()[0]
+                return {
+                    "last_update": last_update.isoformat() if last_update else None,
+                    "last_game_date": last_game.isoformat() if last_game else None,
+                }
+    except Exception as e:
+        print(f"[DB] Error getting meta: {e}")
+        return None
+
+
+def get_trending_from_db(stat, sample=10, limit=10, season_type='all'):
+    cache_key = f"{stat}_{sample}_{limit}_{season_type}_v2"
     data = get_trending_cache(cache_key)
     return data
+
+
+def clear_old_trending_cache():
+    """Elimina entradas viejas del trending_cache (sin sufijo _v2)."""
+    if not pool:
+        return
+    try:
+        with get_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM trending_cache WHERE cache_key NOT LIKE '%_v2'")
+                conn.commit()
+                deleted = cur.rowcount
+                if deleted > 0:
+                    print(f"[DB] Cleared {deleted} old trending cache entries", flush=True)
+    except Exception as e:
+        print(f"[DB] Error clearing old trending cache: {e}", flush=True)
+
+
+def get_player_avgs_batch(player_ids, season_type='Regular Season'):
+    """Obtiene promedios de temporada para múltiples jugadores en 1 query.
+    Si season_type es None, no filtra por tipo de temporada."""
+    if not pool or not player_ids:
+        return {}
+    try:
+        with get_conn() as conn:
+            with conn.cursor() as cur:
+                if season_type:
+                    cur.execute("""
+                        SELECT player_id,
+                            AVG(pts) AS pts_avg,
+                            AVG(reb) AS reb_avg,
+                            AVG(ast) AS ast_avg,
+                            AVG(stl) AS stl_avg,
+                            AVG(blk) AS blk_avg,
+                            AVG(fg3m) AS fg3m_avg,
+                            AVG(tov) AS tov_avg,
+                            AVG(fgm) AS fgm_avg,
+                            AVG(fga) AS fga_avg,
+                            AVG(ftm) AS ftm_avg,
+                            AVG(fta) AS fta_avg,
+                            AVG(oreb) AS oreb_avg,
+                            AVG(dreb) AS dreb_avg,
+                            AVG(fg_pct) AS fg_pct_avg,
+                            AVG(fg3_pct) AS fg3_pct_avg
+                        FROM game_logs
+                        WHERE player_id = ANY(%s)
+                            AND season = '2025-26'
+                            AND season_type = %s
+                        GROUP BY player_id
+                    """, (list(player_ids), season_type))
+                else:
+                    cur.execute("""
+                        SELECT player_id,
+                            AVG(pts) AS pts_avg,
+                            AVG(reb) AS reb_avg,
+                            AVG(ast) AS ast_avg,
+                            AVG(stl) AS stl_avg,
+                            AVG(blk) AS blk_avg,
+                            AVG(fg3m) AS fg3m_avg,
+                            AVG(tov) AS tov_avg,
+                            AVG(fgm) AS fgm_avg,
+                            AVG(fga) AS fga_avg,
+                            AVG(ftm) AS ftm_avg,
+                            AVG(fta) AS fta_avg,
+                            AVG(oreb) AS oreb_avg,
+                            AVG(dreb) AS dreb_avg,
+                            AVG(fg_pct) AS fg_pct_avg,
+                            AVG(fg3_pct) AS fg3_pct_avg
+                        FROM game_logs
+                        WHERE player_id = ANY(%s)
+                            AND season = '2025-26'
+                        GROUP BY player_id
+                    """, (list(player_ids),))
+                rows = cur.fetchall()
+                if not rows:
+                    return {}
+                cols = [desc[0] for desc in cur.description]
+                result = {}
+                for row in rows:
+                    row_dict = dict(zip(cols, row))
+                    pid = row_dict.pop("player_id")
+                    result[pid] = {
+                        k: float(v) if v is not None else 0.0
+                        for k, v in row_dict.items()
+                    }
+                return result
+    except Exception as e:
+        print(f"[DB] Error getting player avgs batch: {e}")
+        return {}

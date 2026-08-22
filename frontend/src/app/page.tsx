@@ -6,6 +6,9 @@ import PlayerCard from "@/components/PlayerCard";
 import StatChart from "@/components/StatChart";
 import StatNav from "@/components/StatNav";
 import TrendingGrid from "@/components/TrendingGrid";
+import MetaBar from "@/components/MetaBar";
+import TopPicks from "@/components/TopPicks";
+import LeadersStrip from "@/components/LeadersStrip";
 import { Loader2, TrendingUp, ArrowLeft, BarChart3, Activity, Bell, Bookmark } from 'lucide-react';
 
 export default function Home() {
@@ -141,27 +144,42 @@ export default function Home() {
       <div className="max-w-7xl mx-auto px-4 md:px-8 py-6 space-y-6">
         {/* Trending View */}
         {!selectedPlayer && (
-          <div className="space-y-5 animate-in fade-in slide-in-from-bottom-4 duration-300">
-            <div className="flex items-center gap-3">
-              <TrendingUp className="w-6 h-6 text-hit" />
-              <div>
-                <h2 className="text-xl font-bold text-foreground">Jugadores en Tendencia</h2>
-                <p className="text-xs text-muted-foreground">
-                  Ordenado por hit rate · Últimos {trendingSample} partidos
-                </p>
-              </div>
-            </div>
+          <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
+            <MetaBar />
 
-            <StatNav
-              activeStat={trendingStat}
-              sample={trendingSample}
-              onStatChange={setTrendingStat}
-              onSampleChange={setTrendingSample}
-            />
-
-            <TrendingGrid
+            <TopPicks
               stat={trendingStat}
               sample={trendingSample}
+              onSelectPlayer={handleSelectPlayer}
+            />
+
+            <div className="space-y-5">
+              <div className="flex items-center gap-3">
+                <TrendingUp className="w-6 h-6 text-hit" />
+                <div>
+                  <h2 className="text-xl font-bold text-foreground">Tendencias por estadística</h2>
+                  <p className="text-xs text-muted-foreground">
+                    Hit rate de overs/unders · Últimos {trendingSample} partidos · Toca un jugador para ver su gráfico
+                  </p>
+                </div>
+              </div>
+
+              <StatNav
+                activeStat={trendingStat}
+                sample={trendingSample}
+                onStatChange={setTrendingStat}
+                onSampleChange={setTrendingSample}
+              />
+
+              <TrendingGrid
+                stat={trendingStat}
+                sample={trendingSample}
+                onSelectPlayer={handleSelectPlayer}
+              />
+            </div>
+
+            <LeadersStrip
+              stat={trendingStat}
               onSelectPlayer={handleSelectPlayer}
             />
           </div>

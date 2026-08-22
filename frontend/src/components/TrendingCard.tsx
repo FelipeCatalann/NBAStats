@@ -1,6 +1,7 @@
 "use client";
 
 import React from 'react';
+import { Flame } from 'lucide-react';
 
 interface TrendingPlayer {
   player_id: number;
@@ -13,6 +14,12 @@ interface TrendingPlayer {
   total_games: number;
   delta: number;
   direction: 'over' | 'under';
+  streak?: number;
+  home_hits?: number;
+  home_total?: number;
+  away_hits?: number;
+  away_total?: number;
+  last_game_date?: string;
 }
 
 interface TrendingCardProps {
@@ -114,6 +121,24 @@ export default function TrendingCard({ player, rank, statLabel, onSelect }: Tren
           <span className="text-[9px] text-muted-foreground">vs {player.season_avg.toFixed(1)}</span>
         </div>
       </div>
+
+      {(player.streak !== undefined || player.last_game_date) && (
+        <div className="flex items-center justify-between mt-2.5 pt-2.5 border-t border-border/40">
+          <span className="flex items-center gap-1 text-[9px] font-bold text-muted-foreground">
+            {player.streak !== undefined && player.streak >= 2 ? (
+              <span className="flex items-center gap-1 text-orange-400 font-black">
+                <Flame className="w-3 h-3" />
+                {player.streak} seguidos
+              </span>
+            ) : (
+              <>Casa {player.home_hits ?? 0}/{player.home_total ?? 0} · Fuera {player.away_hits ?? 0}/{player.away_total ?? 0}</>
+            )}
+          </span>
+          {player.last_game_date && (
+            <span className="text-[9px] text-muted-foreground font-semibold">Último: {player.last_game_date}</span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

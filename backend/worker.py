@@ -8,7 +8,7 @@ STATS = ['pts', 'reb', 'ast', 'stl', 'blk', 'fg3m', 'tov',
          'fgm', 'fga', 'ftm', 'fta', 'oreb', 'dreb', 'fg_pct', 'fg3_pct']
 
 SAMPLES = [5, 10]
-LEADERS_LIMIT = 30
+LEADERS_LIMIT = 50
 GAME_LOG_LIMIT = 30
 TRENDING_LIMIT = 10
 WORKER_INTERVAL = 900  # 15 minutos
@@ -54,17 +54,40 @@ def refresh_all():
 
     print(f"[Worker] Saved {total_games} game logs for {len(all_player_ids)} players", flush=True)
 
+    # Pre-computar trending para ALL players via DB
     for stat in STATS:
-        leaders = stat_data.get(stat)
-        if not leaders:
-            continue
         for sample in SAMPLES:
             try:
-                trending = nba_service.compute_trending_from_data(leaders, stat, sample, TRENDING_LIMIT)
-                if trending:
-                    db.set_trending_cache(f"{stat}_{sample}_{TRENDING_LIMIT}", trending, ttl_minutes=360)
+                pool = nba_service.get_all_players_pool('all')
+                player_ids = [p["player_id"] for p in pool]
+                db_avgs = db.get_player_avgs_batch(player_ids, 'Regular Season')
+                db_games = db.get_game_logs_batch(player_ids, limit=sample)
+
+                leaders_for_trending = []
+                for p in pool:
+                    pid = p["player_id"]
+                    avg_data = db_avgs.get(pid)
+                    if not avg_data:
+                        continue
+                    season_avg = avg_data.get(f"{stat}_avg", 0)
+                    if not season_avg or season_avg == 0:
+                        continue
+                    leaders_for_trending.append({
+                        "player_id": pid,
+                        "name": p["name"],
+                        "team": p.get("team", ""),
+                        "season_avg": season_avg,
+                    })
+
+                if leaders_for_trending:
+                    trending = nba_service.compute_trending_from_data(
+                        leaders_for_trending, stat, sample, TRENDING_LIMIT, games_by_player=db_games
+                    )
+                    if trending:
+                        db.set_trending_cache(f"{stat}_{sample}_{TRENDING_LIMIT}_all_v2", trending, ttl_minutes=360)
+                        db.set_trending_cache(f"{stat}_{sample}_{TRENDING_LIMIT}_regular_v2", trending, ttl_minutes=360)
             except Exception as e:
-                print(f"[Worker] Error trending {stat}_{sample}: {e}", flush=True)
+                print(f"[Worker] Error precomputing trending {stat}_{sample}: {e}", flush=True)
 
     elapsed = time.time() - start
     print(f"[Worker] Refresh complete in {elapsed:.1f}s", flush=True)
