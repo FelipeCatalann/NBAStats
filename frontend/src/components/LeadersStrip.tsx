@@ -7,9 +7,10 @@ interface Leader {
   player_id: number;
   name: string;
   team: string;
-  season_avg: number;
+  season_avg?: number;
+  pts_per_game?: number;
   gp: number;
-  stat_total: number;
+  stat_total?: number;
 }
 
 interface LeadersStripProps {
@@ -90,7 +91,7 @@ export default function LeadersStrip({ stat, onSelectPlayer }: LeadersStripProps
               </div>
             </div>
             <div className="flex items-end justify-between mt-2.5">
-              <p className="text-xl font-black text-foreground">{l.season_avg.toFixed(1)}</p>
+              <p className="text-xl font-black text-foreground">{(l.season_avg ?? l.pts_per_game ?? 0).toFixed(1)}</p>
               <p className="text-[9px] text-muted-foreground font-bold">{statLabel}/juego · {l.gp} PJ</p>
             </div>
           </div>

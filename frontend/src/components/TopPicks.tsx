@@ -15,12 +15,12 @@ interface Pick {
   total_games: number;
   delta: number;
   direction: 'over' | 'under';
-  streak: number;
-  home_hits: number;
-  home_total: number;
-  away_hits: number;
-  away_total: number;
-  last_game_date: string;
+  streak?: number;
+  home_hits?: number;
+  home_total?: number;
+  away_hits?: number;
+  away_total?: number;
+  last_game_date?: string;
 }
 
 interface TopPicksProps {
@@ -105,7 +105,7 @@ export default function TopPicks({ stat, sample, onSelectPlayer }: TopPicksProps
                 <div className="flex-1 min-w-0">
                   <h3 className="text-sm font-black text-foreground group-hover:text-hit transition-colors truncate">{p.name}</h3>
                   <p className="text-[10px] text-muted-foreground font-semibold">{p.team}</p>
-                  {p.streak >= 2 && (
+                  {(p.streak ?? 0) >= 2 && (
                     <span className="inline-flex items-center gap-1 mt-1 text-[10px] font-black text-orange-400">
                       <Flame className="w-3 h-3" />
                       {p.streak} seguidos
@@ -120,7 +120,7 @@ export default function TopPicks({ stat, sample, onSelectPlayer }: TopPicksProps
               }`}>
                 <span className={`flex items-center gap-1.5 text-sm font-black ${isOver ? 'text-hit' : 'text-miss'}`}>
                   {isOver ? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
-                  {isOver ? 'OVER' : 'UNDER'} {p.line.toFixed(1)} {statLabel}
+                  {isOver ? 'OVER' : 'UNDER'} {(p.line ?? p.season_avg).toFixed(1)} {statLabel}
                 </span>
                 <span className="text-[10px] font-bold text-muted-foreground">
                   {p.hits}/{p.total_games} hits
@@ -134,11 +134,11 @@ export default function TopPicks({ stat, sample, onSelectPlayer }: TopPicksProps
                 </div>
                 <div className="bg-background rounded-lg p-1.5 border border-border/30">
                   <p className="text-[8px] text-muted-foreground uppercase font-bold">Casa</p>
-                  <p className="text-xs font-black text-foreground">{p.home_hits}/{p.home_total}</p>
+                  <p className="text-xs font-black text-foreground">{p.home_hits ?? 0}/{p.home_total ?? 0}</p>
                 </div>
                 <div className="bg-background rounded-lg p-1.5 border border-border/30">
                   <p className="text-[8px] text-muted-foreground uppercase font-bold">Fuera</p>
-                  <p className="text-xs font-black text-foreground">{p.away_hits}/{p.away_total}</p>
+                  <p className="text-xs font-black text-foreground">{p.away_hits ?? 0}/{p.away_total ?? 0}</p>
                 </div>
               </div>
             </div>
