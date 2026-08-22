@@ -5,6 +5,18 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 y este proyecto se rige por [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-08-15
+
+### Añadido
+- **Migración 1.0 (GCP):** Plan completo en `migracion1.0/PLAN.md` para reemplazar Supabase + Render por Neon + Cloud Run + Cloud Scheduler ($0).
+- **Endpoint `/api/cron/refresh`:** Ejecuta `refresh_all()` de forma síncrona para el patrón Cloud Scheduler. Protegido con `X-Cron-Token` (env `CRON_TOKEN`) + verificación OIDC opcional (`CRON_REQUIRE_OIDC=1`, JWT de Cloud Scheduler vía `google-auth`). Lock no bloqueante → `{"status": "already_running"}` si hay corrida en curso.
+- **Docker:** `backend/Dockerfile` + `backend/.dockerignore` + `docker-compose.yml` (postgres:16 + backend con healthcheck).
+- **Tests:** 8 tests nuevos de `/api/cron/refresh` (34 totales).
+
+### Cambiado
+- **Startup condicional:** El worker en thread solo arranca con `RUN_WORKER_THREAD=1` (default). Con `0`, el refresh queda a cargo de `/api/cron/refresh`.
+- **`database.py`:** `DB_URL` lee `DATABASE_URL` primero (Docker/Neon), con fallback a `SUPABASE_DB_URL` (Render).
+
 ## [1.2.0] - 2026-05-21
 
 ### Añadido

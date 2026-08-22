@@ -31,6 +31,14 @@ MOCK_GAMES = [
      "ftm": 5, "fta": 5, "oreb": 2, "dreb": 8, "home": True, "pra": 51},
 ]
 
+MOCK_LEADERS_STAT = [
+    {"player_id": 1629029, "name": "Luka Dončić", "team": "LAL", "season_avg": 33.5, "gp": 64, "stat_total": 2143},
+    {"player_id": 1628983, "name": "Shai Gilgeous-Alexander", "team": "OKC", "season_avg": 31.1, "gp": 68, "stat_total": 2117},
+    {"player_id": 1627759, "name": "Jaylen Brown", "team": "BOS", "season_avg": 28.7, "gp": 71, "stat_total": 2038},
+    {"player_id": 201142, "name": "Kevin Durant", "team": "HOU", "season_avg": 26.0, "gp": 78, "stat_total": 2026},
+    {"player_id": 1630178, "name": "Tyrese Maxey", "team": "PHI", "season_avg": 28.3, "gp": 70, "stat_total": 1980},
+]
+
 MOCK_TRENDING = [
     {"player_id": 1630166, "name": "Deni Avdija", "team": "POR", "season_avg": 24.2,
      "line": 24.5, "recent_avg": 25.2, "hit_rate": 70, "hits": 7, "total_games": 10,
@@ -64,6 +72,7 @@ def mock_all_external(monkeypatch):
     import services.nba_service as nba_service
     monkeypatch.setattr(nba_service, "search_players", lambda name: MOCK_PLAYERS)
     monkeypatch.setattr(nba_service, "get_top_5_leaders", lambda: MOCK_LEADERS)
+    monkeypatch.setattr(nba_service, "get_league_leaders_for_stat", lambda stat='pts', limit=50: MOCK_LEADERS_STAT)
     monkeypatch.setattr(nba_service, "get_player_recent_games", lambda pid, limit=30: MOCK_GAMES)
     monkeypatch.setattr(nba_service, "get_trending_for_stat", lambda stat='pts', sample=10, limit=10, season_type='all': MOCK_TRENDING)
 

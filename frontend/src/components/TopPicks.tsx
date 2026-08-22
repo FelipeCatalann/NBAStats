@@ -1,0 +1,150 @@
+"use client";
+
+import React, { useEffect, useState } from 'react';
+import { Flame, ArrowUpRight, ArrowDownRight } from 'lucide-react';
+
+interface Pick {
+  player_id: number;
+  name: string;
+  team: string;
+  season_avg: number;
+  recent_avg: number;
+  line: number;
+  hit_rate: number;
+  hits: number;
+  total_games: number;
+  delta: number;
+  direction: 'over' | 'under';
+  streak: number;
+  home_hits: number;
+  home_total: number;
+  away_hits: number;
+  away_total: number;
+  last_game_date: string;
+}
+
+interface TopPicksProps {
+  stat: string;
+  sample: number;
+  onSelectPlayer: (player: { id: number; name: string }) => void;
+}
+
+const STAT_LABELS: Record<string, string> = {
+  pts: 'PTS', reb: 'REB', ast: 'AST', stl: 'STL', blk: 'BLK', fg3m: '3PM', tov: 'TOV',
+  fgm: 'FGM', fga: 'FGA', ftm: 'FTM', fta: 'FTA', oreb: 'OREB', dreb: 'DREB',
+  fg_pct: 'FG%', fg3_pct: '3P%',
+};
+
+export default function TopPicks({ stat, sample, onSelectPlayer }: TopPicksProps) {
+  const [picks, setPicks] = useState<Pick[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchPicks = async () => {
+      setIsLoading(true);
+      try {
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+        const res = await fetch(`${apiUrl}/api/trending?stat=${stat}&sample=${sample}&limit=3&season_type=all`);
+        if (res.ok) {
+          const data = await res.json();
+          setPicks(data.trending || []);
+        }
+      } catch (e) {
+        console.error('Error fetching top picks', e);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchPicks();
+  }, [stat, sample]);
+
+  if (isLoading) {
+    return (
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="h-44 bg-card border border-border rounded-xl animate-pulse" />
+        ))}
+      </div>
+    );
+  }
+
+  if (picks.length === 0) return null;
+
+  const statLabel = STAT_LABELS[stat] || stat.toUpperCase();
+
+  return (
+    <section className="space-y-3">
+      <div className="flex items-center gap-2">
+        <Flame className="w-5 h-5 text-hit" />
+        <h2 className="text-lg font-bold text-foreground">Mejores apuestas ahora</h2>
+        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider bg-card border border-border rounded-lg px-2 py-1">
+          Últimos {sample} partidos
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {picks.map((p, i) => {
+          const isOver = p.direction === 'over';
+          const hitColor = p.hit_rate >= 60 ? 'text-hit' : p.hit_rate >= 40 ? 'text-yellow-400' : 'text-miss';
+          return (
+            <div
+              key={p.player_id}
+              onClick={() => onSelectPlayer({ id: p.player_id, name: p.name })}
+              className="group relative bg-card border border-border rounded-xl p-4 hover:border-hit/50 cursor-pointer transition-all duration-200 hover:shadow-[0_0_24px_rgba(34,197,94,0.1)] overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-300"
+              style={{ animationDelay: `${i * 60}ms` }}
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-14 h-14 rounded-xl overflow-hidden bg-background border border-border/50 shrink-0">
+                  <img
+                    src={`https://cdn.nba.com/headshots/nba/latest/260x190/${p.player_id}.png`}
+                    alt={p.name}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    loading="lazy"
+                  />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h3 className="text-sm font-black text-foreground group-hover:text-hit transition-colors truncate">{p.name}</h3>
+                  <p className="text-[10px] text-muted-foreground font-semibold">{p.team}</p>
+                  {p.streak >= 2 && (
+                    <span className="inline-flex items-center gap-1 mt-1 text-[10px] font-black text-orange-400">
+                      <Flame className="w-3 h-3" />
+                      {p.streak} seguidos
+                    </span>
+                  )}
+                </div>
+                <p className={`text-3xl font-black ${hitColor}`}>{p.hit_rate}%</p>
+              </div>
+
+              <div className={`mt-3 rounded-lg px-3 py-2.5 border flex items-center justify-between ${
+                isOver ? 'bg-hit/10 border-hit/30' : 'bg-miss/10 border-miss/30'
+              }`}>
+                <span className={`flex items-center gap-1.5 text-sm font-black ${isOver ? 'text-hit' : 'text-miss'}`}>
+                  {isOver ? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
+                  {isOver ? 'OVER' : 'UNDER'} {p.line.toFixed(1)} {statLabel}
+                </span>
+                <span className="text-[10px] font-bold text-muted-foreground">
+                  {p.hits}/{p.total_games} hits
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5 mt-2 text-center">
+                <div className="bg-background rounded-lg p-1.5 border border-border/30">
+                  <p className="text-[8px] text-muted-foreground uppercase font-bold">Prom</p>
+                  <p className="text-xs font-black text-foreground">{p.recent_avg.toFixed(1)}</p>
+                </div>
+                <div className="bg-background rounded-lg p-1.5 border border-border/30">
+                  <p className="text-[8px] text-muted-foreground uppercase font-bold">Casa</p>
+                  <p className="text-xs font-black text-foreground">{p.home_hits}/{p.home_total}</p>
+                </div>
+                <div className="bg-background rounded-lg p-1.5 border border-border/30">
+                  <p className="text-[8px] text-muted-foreground uppercase font-bold">Fuera</p>
+                  <p className="text-xs font-black text-foreground">{p.away_hits}/{p.away_total}</p>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

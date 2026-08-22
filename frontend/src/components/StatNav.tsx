@@ -31,11 +31,9 @@ interface StatNavProps {
   sample: number;
   onStatChange: (stat: string) => void;
   onSampleChange: (sample: number) => void;
-  seasonType: string;
-  onSeasonTypeChange: (type: string) => void;
 }
 
-export default function StatNav({ activeStat, sample, onStatChange, onSampleChange, seasonType, onSeasonTypeChange }: StatNavProps) {
+export default function StatNav({ activeStat, sample, onStatChange, onSampleChange }: StatNavProps) {
   const primaryStats = ALL_STATS.slice(0, 7);
   const secondaryStats = ALL_STATS.slice(7);
 
@@ -71,25 +69,6 @@ export default function StatNav({ activeStat, sample, onStatChange, onSampleChan
             {stat.label}
           </button>
         ))}
-      </div>
-
-      <div className="flex items-center gap-2">
-        <span className="text-[10px] desktop:text-xs font-bold text-muted-foreground uppercase tracking-wider">Temporada:</span>
-        <div className="flex bg-card border border-border/60 rounded-lg p-0.5 gap-0.5">
-          {['regular', 'playoffs'].map((t) => (
-            <button
-              key={t}
-              onClick={() => onSeasonTypeChange(t)}
-              className={`px-3 py-1 text-[11px] desktop:px-3.5 desktop:py-1.5 desktop:text-xs font-bold rounded-md transition-all duration-200 ${
-                seasonType === t
-                  ? 'bg-secondary text-foreground font-extrabold border border-hit/30 shadow-[0_0_8px_rgba(34,197,94,0.08)]'
-                  : 'text-muted-foreground font-semibold hover:text-foreground'
-              }`}
-            >
-              {t === 'regular' ? 'Regular' : 'Playoffs'}
-            </button>
-          ))}
-        </div>
       </div>
 
       <div className="flex items-center gap-2">

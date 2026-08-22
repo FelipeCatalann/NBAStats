@@ -9,7 +9,7 @@ import time
 import threading
 from services import nba_service
 import database as db
-from worker import worker_loop
+from worker import worker_loop, refresh_all
 
 # Hide docs in production
 environment = os.getenv("ENVIRONMENT", "development")
@@ -30,7 +30,7 @@ app.add_exception_handler(429, _rate_limit_exceeded_handler)
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[FRONTEND_URL],
+    allow_origins=[FRONTEND_URL, "http://host.docker.internal:3000"],
     allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
@@ -45,9 +45,12 @@ def startup():
         db.migrate()
         # Limpiar cache viejo (antes de versionado _v2)
         db.clear_old_trending_cache()
-        t = threading.Thread(target=worker_loop, daemon=True)
-        t.start()
-        print("[App] Worker thread started with Supabase", flush=True)
+        if os.getenv("RUN_WORKER_THREAD", "1") != "0":
+            t = threading.Thread(target=worker_loop, daemon=True)
+            t.start()
+            print("[App] Worker thread started with Supabase", flush=True)
+        else:
+            print("[App] Worker thread disabled (RUN_WORKER_THREAD=0); use /api/cron/refresh", flush=True)
     else:
         print("[App] Supabase not configured, using direct NBA API", flush=True)
 
@@ -70,9 +73,19 @@ def search_players(request: Request, q: str):
 
 @app.get("/api/leaders")
 @limiter.limit("60/minute")
-def get_leaders(request: Request):
-    leaders = nba_service.get_top_5_leaders()
-    return {"leaders": leaders}
+def get_leaders(request: Request, stat: str = "pts"):
+    leaders = db.get_league_leaders(stat)
+    if leaders:
+        return {"leaders": leaders[:5], "source": "db"}
+    leaders = nba_service.get_league_leaders_for_stat(stat, limit=5)
+    return {"leaders": leaders, "source": "nba_api"}
+
+@app.get("/api/meta")
+def get_meta():
+    meta = db.get_meta()
+    if not meta:
+        return {"last_update": None, "last_game_date": None}
+    return meta
 
 @app.get("/api/players/{player_id}/games")
 @limiter.limit("60/minute")
@@ -210,6 +223,46 @@ def get_trending(
     }
 
     return {"trending": trending, "source": "nba_api"}
+
+# ---- Cron refresh (GCP Cloud Scheduler) ----
+refresh_lock = threading.Lock()
+
+
+def _verify_oidc_token(bearer_token, audience):
+    """Valida un JWT OIDC de Cloud Scheduler contra Google JWKS."""
+    try:
+        from google.oauth2 import id_token
+        from google.auth.transport import requests as google_requests
+        id_token.verify_oauth2_token(bearer_token, google_requests.Request(), audience=audience)
+        return True
+    except Exception:
+        return False
+
+
+@app.get("/api/cron/refresh")
+@limiter.limit("10/minute")
+def cron_refresh(request: Request):
+    cron_token = os.getenv("CRON_TOKEN", "")
+    if not cron_token:
+        raise HTTPException(status_code=403, detail="Cron endpoint not configured")
+    if request.headers.get("X-Cron-Token") != cron_token:
+        raise HTTPException(status_code=403, detail="Invalid cron token")
+
+    if os.getenv("CRON_REQUIRE_OIDC", "0") == "1":
+        audience = f"{request.base_url}api/cron/refresh"
+        bearer = request.headers.get("Authorization", "")
+        if not bearer.startswith("Bearer ") or not _verify_oidc_token(bearer[7:], audience):
+            raise HTTPException(status_code=401, detail="Invalid OIDC token")
+
+    if not refresh_lock.acquire(blocking=False):
+        return {"status": "already_running"}
+
+    try:
+        start = time.time()
+        refresh_all()
+        return {"status": "ok", "elapsed_s": round(time.time() - start, 1)}
+    finally:
+        refresh_lock.release()
 
 if __name__ == "__main__":
     reload_enabled = os.getenv("ENVIRONMENT") != "production"

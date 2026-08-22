@@ -2,11 +2,20 @@
 
 ## Language Rule
 - **Idioma:** español neutro (no argentino). Usar "tú" o "usted" según contexto, evitar modismos rioplatenses (voseo, "che", "boludo", etc.).
+- **Prohibido el voseo:** conjugar SIEMPRE con "tú" (ej.: "tú necesitas", "tú aprendes", "tú corres"), nunca con "vos" (prohibido: necesitás, aprendés, corrés, tenés, podés, querés, hacés).
+- **Errores comunes a evitar:** "tenés" → "tienes", "podés" → "puedes", "querés" → "quieres", "hacés" → "haces", "vas a" → "irás a" o reestructurar la frase.
+- Aplicar también en el código (mensajes, logs, comentarios, texto de UI en español).
 
 ## Project Overview
 NBA sports betting analytics app (player props, inspired by prop.cash). Shows trending players ranked by hit rate with player images from NBA CDN, detailed player dashboards with game logs, interactive charts, configurable betting lines, and combo stats (PRA, PR, PA, RA, STL+BLK). Redesign v2 with bento grid layout, animations (`tailwindcss-animate`), and responsive breakpoints.
 
 ## Developer Commands
+
+### Regla de ejecución (Docker / GCP / Deploys)
+- **El usuario ejecuta SIEMPRE los comandos** de Docker, `gcloud`, `docker compose`, `docker push`, `gcloud run deploy`, Cloud Scheduler, migraciones de datos, etc.
+- El agente NO debe ejecutar ni automatizar esos comandos: solo prepara archivos (Dockerfile, compose, env), explica cada comando uno a uno y guía el resultado esperado.
+- Si un comando falla, el usuario reporta el error y se resuelve antes de continuar.
+- Excepción: comandos locales de desarrollo sin riesgo (pytest, lectura de estado, git en dev) que el usuario autorice.
 
 ### Backend (FastAPI / Python 3.10)
 ```powershell
@@ -14,10 +23,11 @@ cd backend
 .\venv\Scripts\python -m uvicorn main:app --host 0.0.0.0 --port 8000
 ```
 - venv is at `backend/venv/` (Python 3.10)
-- Requires `SUPABASE_DB_URL` in `backend/.env` (loaded via `python-dotenv`)
+- Requires `SUPABASE_DB_URL` in `backend/.env` (loaded via `python-dotenv`). Falls back to `DATABASE_URL` first if set (Docker compose / Neon)
 - Without DB URL, falls back to direct NBA API (slow: 3-6s per request)
 - Startup prints `[DB] Migration applied` and `[App] Worker thread started with Supabase` when connected
-- Worker runs every 15 min, pre-fetches league leaders + game logs + pre-computes trending
+- Worker runs every 15 min (thread) if `RUN_WORKER_THREAD=1` (default). With `RUN_WORKER_THREAD=0`, refresh only happens via `GET /api/cron/refresh` (GCP Cloud Scheduler pattern)
+- Docker: `backend/Dockerfile` + root `docker-compose.yml` (postgres:16 + backend). Build: `docker build -t nba-api . backend/`
 
 ### Frontend (Next.js 14 / React 18)
 ```powershell
@@ -60,6 +70,7 @@ pnpm dev
 - `nba_service.py:67` emits `FutureWarning` from `pd.concat` — harmless
 - Backend startup messages may be buffered by uvicorn — check `/api/health` to verify Supabase connection
 - Worker takes ~30-40 min to complete first cycle (fetches data for ~143 players from 15 stat categories)
+- **Cron refresh endpoint:** `GET /api/cron/refresh` ejecuta `refresh_all()` de forma síncrona. Protegido con `X-Cron-Token` (env `CRON_TOKEN`) y opcionalmente OIDC (env `CRON_REQUIRE_OIDC=1`, verifica JWT de Cloud Scheduler con `google-auth`). Lock no bloqueante: si hay corrida en curso responde `{"status": "already_running"}`. Timeout de Cloud Run configurado a 3600s y `--max-instances=1` para que el lock funcione. Ver `migracion1.0/PLAN.md` para el detalle del deploy GCP.
 - `backend/.env` is gitignored — each developer must create their own
 - **Frontend search:** endpoint returns `{"results": players}`, frontend maps `full_name` → `name`. Team field is not available from NBA API search. Minimum 3 characters required (400 otherwise). Uses debounced fetch (250ms).
 - **Dashboard stat coherence:** opening a player from trending uses `trendingStat` (the active stat button), not `'pts'`
@@ -72,7 +83,7 @@ pnpm dev
 - **Player images URL format:** `https://cdn.nba.com/headshots/nba/latest/260x190/${player_id}.png` (search thumbnails), `https://cdn.nba.com/headshots/nba/latest/1040x760/${player_id}.png` (profile)
 
 ## Testing
-- Backend: 26 tests with `pytest` + `httpx.TestClient` + `pytest-cov`
+- Backend: 34 tests with `pytest` + `httpx.TestClient` + `pytest-cov`
 - Run: `cd backend && .\venv\Scripts\python -m pytest tests/ -v`
 - Tests mock NBA API and Supabase (no external dependencies)
 - CI: GitHub Actions runs tests on every push to dev/main (`.github/workflows/tests.yml`)

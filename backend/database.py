@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-DB_URL = os.getenv("SUPABASE_DB_URL", "")
+DB_URL = os.getenv("DATABASE_URL", "") or os.getenv("SUPABASE_DB_URL", "")
 pool = None
 
 
@@ -130,7 +130,7 @@ def get_game_logs(player_id, limit=30):
                 cur.execute("""
                     SELECT * FROM game_logs
                     WHERE player_id = %s
-                    ORDER BY game_date DESC
+                    ORDER BY TO_DATE(game_date, 'Mon DD, YYYY') DESC
                     LIMIT %s
                 """, (player_id, limit))
                 rows = cur.fetchall()
@@ -160,7 +160,7 @@ def get_game_logs_batch(player_ids, limit=30, season_type=None):
                     cur.execute("""
                         SELECT * FROM (
                             SELECT *, ROW_NUMBER() OVER (
-                                PARTITION BY player_id ORDER BY game_date DESC
+                                PARTITION BY player_id ORDER BY TO_DATE(game_date, 'Mon DD, YYYY') DESC
                             ) as rn
                             FROM game_logs
                             WHERE player_id = ANY(%s)
@@ -171,7 +171,7 @@ def get_game_logs_batch(player_ids, limit=30, season_type=None):
                     cur.execute("""
                         SELECT * FROM (
                             SELECT *, ROW_NUMBER() OVER (
-                                PARTITION BY player_id ORDER BY game_date DESC
+                                PARTITION BY player_id ORDER BY TO_DATE(game_date, 'Mon DD, YYYY') DESC
                             ) as rn
                             FROM game_logs
                             WHERE player_id = ANY(%s)
@@ -255,6 +255,25 @@ def get_league_leaders(stat_name):
                 return row[0] if row else None
     except Exception as e:
         print(f"[DB] Error getting leaders: {e}")
+        return None
+
+
+def get_meta():
+    if not pool:
+        return None
+    try:
+        with get_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT MAX(updated_at) FROM league_leaders")
+                last_update = cur.fetchone()[0]
+                cur.execute("SELECT MAX(TO_DATE(game_date, 'Mon DD, YYYY')) FROM game_logs")
+                last_game = cur.fetchone()[0]
+                return {
+                    "last_update": last_update.isoformat() if last_update else None,
+                    "last_game_date": last_game.isoformat() if last_game else None,
+                }
+    except Exception as e:
+        print(f"[DB] Error getting meta: {e}")
         return None
 
 
@@ -343,7 +362,10 @@ def get_player_avgs_batch(player_ids, season_type='Regular Season'):
                 for row in rows:
                     row_dict = dict(zip(cols, row))
                     pid = row_dict.pop("player_id")
-                    result[pid] = row_dict
+                    result[pid] = {
+                        k: float(v) if v is not None else 0.0
+                        for k, v in row_dict.items()
+                    }
                 return result
     except Exception as e:
         print(f"[DB] Error getting player avgs batch: {e}")

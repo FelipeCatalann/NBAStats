@@ -132,7 +132,7 @@ def get_player_recent_games(player_id: int, limit: int = 30, season_type: str = 
             # Refetch separado para trackear season_type
             reg_games = _fetch_games_for_type(player_id, 'regular', limit)
             po_games = _fetch_games_for_type(player_id, 'playoffs', limit)
-            all_games = sorted(reg_games + po_games, key=lambda g: g['game_date'], reverse=True)
+            all_games = sorted(reg_games + po_games, key=lambda g: pd.to_datetime(g['game_date'], format='mixed'), reverse=True)
             return all_games[:limit]
         
         actual_type = 'Regular Season' if season_type == 'regular' else 'Playoffs'
@@ -428,7 +428,7 @@ def compute_trending_from_data(leaders, stat='pts', sample=10, limit=10, games_b
     for player in leaders:
         try:
             player_id = player["player_id"]
-            season_avg = player["season_avg"]
+            season_avg = float(player["season_avg"] or 0)
 
             if games_by_player is not None:
                 games = games_by_player.get(player_id, [])
@@ -442,15 +442,34 @@ def compute_trending_from_data(leaders, stat='pts', sample=10, limit=10, games_b
             line = get_prop_line(recent_avg)
 
             hits = 0
+            streak = 0
+            streak_broken = False
+            home_hits = 0
+            home_total = 0
+            away_hits = 0
+            away_total = 0
 
             for game in games:
                 game_val = game.get(stat, 0)
                 if is_under:
-                    if game_val < line:
-                        hits += 1
+                    hit = game_val < line
                 else:
-                    if game_val > line:
-                        hits += 1
+                    hit = game_val > line
+                if hit:
+                    hits += 1
+                if not streak_broken:
+                    if hit:
+                        streak += 1
+                    else:
+                        streak_broken = True
+                if game.get("home"):
+                    home_total += 1
+                    if hit:
+                        home_hits += 1
+                else:
+                    away_total += 1
+                    if hit:
+                        away_hits += 1
 
             hit_rate = round((hits / total) * 100) if total > 0 else 0
 
@@ -466,6 +485,12 @@ def compute_trending_from_data(leaders, stat='pts', sample=10, limit=10, games_b
                 'total_games': total,
                 'delta': round(recent_avg - season_avg, 1),
                 'direction': 'under' if is_under else 'over',
+                'streak': streak,
+                'home_hits': home_hits,
+                'home_total': home_total,
+                'away_hits': away_hits,
+                'away_total': away_total,
+                'last_game_date': games[0].get('game_date', ''),
             })
         except Exception as e:
             print(f"Error computing trending for {player.get('name', '?')}: {e}")
