@@ -11,8 +11,8 @@ NBA sports betting analytics app (player props, inspired by prop.cash). Shows tr
 
 ## Developer Commands
 
-### Regla de ejecución (Docker / GCP / Deploys)
-- **El usuario ejecuta SIEMPRE los comandos** de Docker, `gcloud`, `docker compose`, `docker push`, `gcloud run deploy`, Cloud Scheduler, migraciones de datos, etc.
+### Regla de ejecución (Docker / Deploys)
+- **El usuario ejecuta SIEMPRE los comandos** de Docker, `docker compose`, `docker push`, deploys, migraciones de datos, etc.
 - El agente NO debe ejecutar ni automatizar esos comandos: solo prepara archivos (Dockerfile, compose, env), explica cada comando uno a uno y guía el resultado esperado.
 - Si un comando falla, el usuario reporta el error y se resuelve antes de continuar.
 - Excepción: comandos locales de desarrollo sin riesgo (pytest, lectura de estado, git en dev) que el usuario autorice.
@@ -23,10 +23,10 @@ cd backend
 .\venv\Scripts\python -m uvicorn main:app --host 0.0.0.0 --port 8000
 ```
 - venv is at `backend/venv/` (Python 3.10)
-- Requires `SUPABASE_DB_URL` in `backend/.env` (loaded via `python-dotenv`). Falls back to `DATABASE_URL` first if set (Docker compose / Neon)
+- Requires `SUPABASE_DB_URL` in `backend/.env` (loaded via `python-dotenv`). Falls back to `DATABASE_URL` first if set (Docker compose)
 - Without DB URL, falls back to direct NBA API (slow: 3-6s per request)
 - Startup prints `[DB] Migration applied` and `[App] Worker thread started with Supabase` when connected
-- Worker runs every 15 min (thread) if `RUN_WORKER_THREAD=1` (default). With `RUN_WORKER_THREAD=0`, refresh only happens via `GET /api/cron/refresh` (GCP Cloud Scheduler pattern)
+- Worker runs every 15 min (thread) if `RUN_WORKER_THREAD=1` (default). With `RUN_WORKER_THREAD=0`, refresh only happens via `GET /api/cron/refresh` (patrón cron externo)
 - Docker: `backend/Dockerfile` + root `docker-compose.yml` (postgres:16 + backend). Build: `docker build -t nba-api . backend/`
 
 ### Frontend (Next.js 14 / React 18)
@@ -36,10 +36,14 @@ pnpm install
 pnpm dev
 ```
 - **Use `pnpm` only** — never `npm` or `npx` (see `docs/guides/rules.md`)
-- Dependencies: `lucide-react`, `recharts`, `clsx`, `tailwind-merge`, `tailwindcss-animate`, `@vercel/analytics`, `@vercel/speed-insights`
+- Dependencies: `lucide-react`, `recharts`, `clsx`, `tailwind-merge`, `tailwindcss-animate`
+- **Hosting principal: Cloudflare Pages** (`nbastatslan.pages.dev`) como sitio estático (`output: 'export'` en `next.config.mjs`). Vercel queda como fallback
+- Deploy: `pnpm build` + `wrangler pages deploy out --project-name=nbastatslan` (o Git automático desde `main`; ver `docs/guides/deploy.md`). El usuario ejecuta los comandos de deploy
+- Headers de seguridad en `frontend/public/_headers` (con `output: 'export'` los `headers()` de next.config se ignoran)
+- Analytics: Cloudflare Web Analytics vía `NEXT_PUBLIC_CF_ANALYTICS_TOKEN` (sin la variable, el beacon no se renderiza)
 - Connects to backend via `NEXT_PUBLIC_API_URL` env var (defaults to `http://localhost:8000`)
 - Runs on `http://localhost:3000`
-- Build: `pnpm build` (~20-30s)
+- Build: `pnpm build` (~20-30s) → genera `out/` (estático)
 
 ### Local Setup (both)
 1. Backend: ensure `backend/.env` has `SUPABASE_DB_URL=postgresql://...`
@@ -66,11 +70,12 @@ pnpm dev
 - Tag `before-redesign` at `416447b` for safe rollback point before redesign v2
 
 ## Key Gotchas
+- **CORS backend:** permite `FRONTEND_URL` + regex `https://.*\.(vercel\.app|pages\.dev)`. Si se añade otro hosting del frontend, actualizar el regex en `backend/main.py`
 - `database.py` uses `load_dotenv()` — `.env` must be in `backend/` directory
 - `nba_service.py:67` emits `FutureWarning` from `pd.concat` — harmless
 - Backend startup messages may be buffered by uvicorn — check `/api/health` to verify Supabase connection
 - Worker takes ~30-40 min to complete first cycle (fetches data for ~143 players from 15 stat categories)
-- **Cron refresh endpoint:** `GET /api/cron/refresh` ejecuta `refresh_all()` de forma síncrona. Protegido con `X-Cron-Token` (env `CRON_TOKEN`) y opcionalmente OIDC (env `CRON_REQUIRE_OIDC=1`, verifica JWT de Cloud Scheduler con `google-auth`). Lock no bloqueante: si hay corrida en curso responde `{"status": "already_running"}`. Timeout de Cloud Run configurado a 3600s y `--max-instances=1` para que el lock funcione. Ver `migracion1.0/PLAN.md` para el detalle del deploy GCP.
+- **Cron refresh endpoint:** `GET /api/cron/refresh` ejecuta `refresh_all()` de forma síncrona. Protegido con `X-Cron-Token` (env `CRON_TOKEN`). Pensado para un cron externo que dispare el refresh cuando `RUN_WORKER_THREAD=0`. Lock no bloqueante: si hay corrida en curso responde `{"status": "already_running"}`. Requiere que la plataforma tenga timeout alto y una sola instancia para que el lock funcione.
 - `backend/.env` is gitignored — each developer must create their own
 - **Frontend search:** endpoint returns `{"results": players}`, frontend maps `full_name` → `name`. Team field is not available from NBA API search. Minimum 3 characters required (400 otherwise). Uses debounced fetch (250ms).
 - **Dashboard stat coherence:** opening a player from trending uses `trendingStat` (the active stat button), not `'pts'`
@@ -83,7 +88,7 @@ pnpm dev
 - **Player images URL format:** `https://cdn.nba.com/headshots/nba/latest/260x190/${player_id}.png` (search thumbnails), `https://cdn.nba.com/headshots/nba/latest/1040x760/${player_id}.png` (profile)
 
 ## Testing
-- Backend: 34 tests with `pytest` + `httpx.TestClient` + `pytest-cov`
+- Backend: 40 tests with `pytest` + `httpx.TestClient` + `pytest-cov` (3 requieren DB y se saltan sin `DATABASE_URL`)
 - Run: `cd backend && .\venv\Scripts\python -m pytest tests/ -v`
 - Tests mock NBA API and Supabase (no external dependencies)
 - CI: GitHub Actions runs tests on every push to dev/main (`.github/workflows/tests.yml`)
