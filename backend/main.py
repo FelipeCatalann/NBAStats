@@ -31,7 +31,7 @@ FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[FRONTEND_URL, "http://host.docker.internal:3000"],
-    allow_origin_regex=r"https://.*\.vercel\.app",
+    allow_origin_regex=r"https://.*\.(vercel\.app|pages\.dev)",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -224,19 +224,8 @@ def get_trending(
 
     return {"trending": trending, "source": "nba_api"}
 
-# ---- Cron refresh (GCP Cloud Scheduler) ----
+# ---- Cron refresh (cron externo) ----
 refresh_lock = threading.Lock()
-
-
-def _verify_oidc_token(bearer_token, audience):
-    """Valida un JWT OIDC de Cloud Scheduler contra Google JWKS."""
-    try:
-        from google.oauth2 import id_token
-        from google.auth.transport import requests as google_requests
-        id_token.verify_oauth2_token(bearer_token, google_requests.Request(), audience=audience)
-        return True
-    except Exception:
-        return False
 
 
 @app.get("/api/cron/refresh")
@@ -247,12 +236,6 @@ def cron_refresh(request: Request):
         raise HTTPException(status_code=403, detail="Cron endpoint not configured")
     if request.headers.get("X-Cron-Token") != cron_token:
         raise HTTPException(status_code=403, detail="Invalid cron token")
-
-    if os.getenv("CRON_REQUIRE_OIDC", "0") == "1":
-        audience = f"{request.base_url}api/cron/refresh"
-        bearer = request.headers.get("Authorization", "")
-        if not bearer.startswith("Bearer ") or not _verify_oidc_token(bearer[7:], audience):
-            raise HTTPException(status_code=401, detail="Invalid OIDC token")
 
     if not refresh_lock.acquire(blocking=False):
         return {"status": "already_running"}

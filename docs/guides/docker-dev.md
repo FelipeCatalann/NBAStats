@@ -86,7 +86,11 @@ docker compose up --build
 
 - La base arranca **vacía**. Se llena de dos formas:
   1. **Worker** (llamadas a la API NBA): lento desde IP residencial (muchos timeouts), mejor desde la nube
-  2. **Migración desde Supabase** con `pg_dump` + `psql` (ver `migracion1.0/PLAN.md`, Fase 0)
+  2. **Migración desde Supabase** con `pg_dump` + `psql`:
+     ```powershell
+     pg_dump "<SUPABASE_DB_URL>" --no-owner --no-privileges -f dump.sql
+     Get-Content dump.sql | docker compose exec -T db psql -U postgres -d nba
+     ```
 - El volumen `pgdata` persiste aunque borres contenedores
 
 ### Comandos útiles de datos
