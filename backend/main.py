@@ -115,7 +115,7 @@ def get_last_10(request: Request, player_id: int):
 
 # Cache simple en memoria como fallback (para cuando no hay Supabase)
 trending_cache = {}
-TRENDING_CACHE_TTL = 300  # 5 minutos
+TRENDING_CACHE_TTL = 900  # 15 minutos (alineado con el ciclo del worker)
 
 def get_trending_from_supabase(stat, sample, limit, season_type='all'):
     try:
