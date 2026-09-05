@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import PlayerSearch from "@/components/PlayerSearch";
 import PlayerCard from "@/components/PlayerCard";
 import StatChart from "@/components/StatChart";
@@ -496,6 +497,21 @@ export default function Home() {
           </div>
         )}
       </div>
+
+      {/* Footer */}
+      <footer className="mt-16 border-t border-border/40 py-8 text-center text-xs text-muted-foreground">
+        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <p>© {new Date().getFullYear()} NBA Stats Feliwestt. Todos los derechos reservados.</p>
+          <div className="flex items-center gap-6">
+            <Link href="/privacy" className="hover:text-foreground transition-colors font-medium">
+              Política de Privacidad
+            </Link>
+            <Link href="/terms" className="hover:text-foreground transition-colors font-medium">
+              Condiciones del Servicio
+            </Link>
+          </div>
+        </div>
+      </footer>
     </main>
   );
 }
