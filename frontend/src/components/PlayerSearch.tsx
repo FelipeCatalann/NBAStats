@@ -99,32 +99,34 @@ export default function PlayerSearch({ onSelectPlayer }: PlayerSearchProps) {
   return (
     <div ref={containerRef} className="relative w-full">
       <div className={`relative flex items-center transition-all duration-300 ease-out ${
-        focused ? 'scale-[1.02]' : 'scale-100'
+        focused ? 'scale-[1.01]' : 'scale-100'
       }`}>
-        <Search className={`absolute left-3 w-4 h-4 transition-colors duration-200 ${
+        <Search className={`absolute left-3.5 w-4 h-4 transition-colors duration-200 pointer-events-none ${
           focused ? 'text-hit' : 'text-muted-foreground'
         }`} />
         <input
           ref={inputRef}
           type="text"
-          placeholder="Buscar jugador..."
+          placeholder="Buscar jugador NBA..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => setFocused(true)}
           onKeyDown={handleKeyDown}
-          className={`w-full bg-background border-2 rounded-xl pl-10 pr-10 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 transition-all duration-200 outline-none ${
+          className={`w-full bg-card/60 backdrop-blur-md border rounded-xl pl-10 pr-10 py-2.5 sm:py-2 text-sm text-foreground placeholder:text-muted-foreground/60 transition-all duration-200 outline-none h-11 sm:h-10 ${
             focused
-              ? 'border-hit/50 shadow-[0_0_20px_rgba(34,197,94,0.08)] bg-secondary/30'
-              : 'border-border hover:border-muted-foreground/30'
+              ? 'border-hit/60 shadow-[0_0_20px_rgba(34,197,94,0.12)] bg-card ring-1 ring-hit/30'
+              : 'border-border/80 hover:border-border'
           }`}
         />
         {loading && (
-          <Loader2 className="absolute right-3 w-4 h-4 animate-spin text-muted-foreground" />
+          <Loader2 className="absolute right-3.5 w-4 h-4 animate-spin text-muted-foreground" />
         )}
         {!loading && query && (
           <button
+            type="button"
             onClick={() => { setQuery(''); setResults([]); inputRef.current?.focus(); }}
-            className="absolute right-3 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            className="absolute right-3 w-7 h-7 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/60 active:scale-90 transition-all cursor-pointer"
+            title="Borrar búsqueda"
           >
             <X className="w-4 h-4" />
           </button>

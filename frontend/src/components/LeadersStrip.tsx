@@ -65,34 +65,34 @@ export default function LeadersStrip({ stat, onSelectPlayer }: LeadersStripProps
         </span>
       </div>
 
-      <div className="flex gap-3 overflow-x-auto pb-1 scrollbar-thin">
+      <div className="flex gap-3 overflow-x-auto pb-1 scrollbar-none scroll-smooth -mx-4 px-4 sm:mx-0 sm:px-0">
         {leaders.map((l, i) => (
           <div
             key={l.player_id}
             onClick={() => onSelectPlayer({ id: l.player_id, name: l.name })}
-            className="group shrink-0 w-44 bg-card border border-border rounded-xl p-3 hover:border-hit/50 cursor-pointer transition-all duration-200 animate-in fade-in slide-in-from-bottom-2 duration-300"
+            className="group shrink-0 w-44 sm:w-48 bg-card/80 backdrop-blur-sm border border-border/80 rounded-2xl p-3.5 hover:border-hit/60 cursor-pointer transition-all duration-200 active:scale-95 animate-in fade-in slide-in-from-bottom-2 duration-300 shadow-sm"
             style={{ animationDelay: `${i * 50}ms` }}
           >
             <div className="flex items-center gap-2.5">
-              <span className={`text-lg font-black ${i === 0 ? 'text-yellow-400' : i === 1 ? 'text-gray-300' : i === 2 ? 'text-amber-600' : 'text-muted-foreground'}`}>
+              <span className={`text-base sm:text-lg font-black ${i === 0 ? 'text-yellow-400' : i === 1 ? 'text-gray-300' : i === 2 ? 'text-amber-600' : 'text-muted-foreground'}`}>
                 #{i + 1}
               </span>
-              <div className="w-9 h-9 rounded-lg overflow-hidden bg-background border border-border/50 shrink-0">
+              <div className="w-10 h-10 rounded-xl overflow-hidden bg-background border border-border/60 shrink-0 shadow-inner">
                 <img
                   src={`https://cdn.nba.com/headshots/nba/latest/260x190/${l.player_id}.png`}
                   alt={l.name}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
                   loading="lazy"
                 />
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-black text-foreground group-hover:text-hit transition-colors truncate">{l.name}</p>
-                <p className="text-[9px] text-muted-foreground font-semibold">{l.team}</p>
+                <p className="text-[10px] text-muted-foreground font-semibold">{l.team}</p>
               </div>
             </div>
-            <div className="flex items-end justify-between mt-2.5">
-              <p className="text-xl font-black text-foreground">{(l.season_avg ?? l.pts_per_game ?? 0).toFixed(1)}</p>
-              <p className="text-[9px] text-muted-foreground font-bold">{statLabel}/juego · {l.gp} PJ</p>
+            <div className="flex items-end justify-between mt-3">
+              <p className="text-xl sm:text-2xl font-black text-foreground">{(l.season_avg ?? l.pts_per_game ?? 0).toFixed(1)}</p>
+              <p className="text-[10px] text-muted-foreground font-bold">{statLabel}/pj · {l.gp} PJ</p>
             </div>
           </div>
         ))}
