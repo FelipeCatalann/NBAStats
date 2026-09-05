@@ -1,4 +1,4 @@
-# NBA Props FeliWesttcp — Agent Instructions
+# Nba Stats Feliwestt — Agent Instructions
 
 ## Language Rule
 - **Idioma:** español neutro (no argentino). Usar "tú" o "usted" según contexto, evitar modismos rioplatenses (voseo, "che", "boludo", etc.).

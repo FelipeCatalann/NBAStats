@@ -90,55 +90,58 @@ export default function TopPicks({ stat, sample, onSelectPlayer }: TopPicksProps
             <div
               key={p.player_id}
               onClick={() => onSelectPlayer({ id: p.player_id, name: p.name })}
-              className="group relative bg-card border border-border rounded-xl p-4 hover:border-hit/50 cursor-pointer transition-all duration-200 hover:shadow-[0_0_24px_rgba(34,197,94,0.1)] overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-300"
+              className="group relative bg-card/80 backdrop-blur-sm border border-border/80 rounded-2xl p-4 sm:p-5 hover:border-hit/60 cursor-pointer transition-all duration-200 hover:shadow-[0_0_24px_rgba(34,197,94,0.14)] active:scale-[0.98] overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-300"
               style={{ animationDelay: `${i * 60}ms` }}
             >
-              <div className="flex items-center gap-3">
-                <div className="w-14 h-14 rounded-xl overflow-hidden bg-background border border-border/50 shrink-0">
+              <div className="flex items-center gap-3.5">
+                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl overflow-hidden bg-background border border-border/60 shrink-0 shadow-inner">
                   <img
                     src={`https://cdn.nba.com/headshots/nba/latest/260x190/${p.player_id}.png`}
                     alt={p.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
                     loading="lazy"
                   />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <h3 className="text-sm font-black text-foreground group-hover:text-hit transition-colors truncate">{p.name}</h3>
-                  <p className="text-[10px] text-muted-foreground font-semibold">{p.team}</p>
+                  <h3 className="text-sm sm:text-base font-black text-foreground group-hover:text-hit transition-colors truncate">{p.name}</h3>
+                  <p className="text-[11px] text-muted-foreground font-semibold">{p.team}</p>
                   {(p.streak ?? 0) >= 2 && (
-                    <span className="inline-flex items-center gap-1 mt-1 text-[10px] font-black text-orange-400">
+                    <span className="inline-flex items-center gap-1 mt-1 text-[10px] font-black text-orange-400 bg-orange-500/10 px-2 py-0.5 rounded-md border border-orange-500/20">
                       <Flame className="w-3 h-3" />
                       {p.streak} seguidos
                     </span>
                   )}
                 </div>
-                <p className={`text-3xl font-black ${hitColor}`}>{p.hit_rate}%</p>
+                <div className="text-right">
+                  <p className={`text-2xl sm:text-3xl font-black ${hitColor}`}>{p.hit_rate}%</p>
+                  <p className="text-[9px] text-muted-foreground font-bold uppercase tracking-wider">Hit Rate</p>
+                </div>
               </div>
 
-              <div className={`mt-3 rounded-lg px-3 py-2.5 border flex items-center justify-between ${
+              <div className={`mt-3.5 rounded-xl px-3.5 py-2.5 border flex items-center justify-between ${
                 isOver ? 'bg-hit/10 border-hit/30' : 'bg-miss/10 border-miss/30'
               }`}>
                 <span className={`flex items-center gap-1.5 text-sm font-black ${isOver ? 'text-hit' : 'text-miss'}`}>
                   {isOver ? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
                   {isOver ? 'OVER' : 'UNDER'} {(p.line ?? p.season_avg).toFixed(1)} {statLabel}
                 </span>
-                <span className="text-[10px] font-bold text-muted-foreground">
+                <span className="text-[11px] font-bold text-muted-foreground">
                   {p.hits}/{p.total_games} hits
                 </span>
               </div>
 
-              <div className="grid grid-cols-3 gap-1.5 mt-2 text-center">
-                <div className="bg-background rounded-lg p-1.5 border border-border/30">
-                  <p className="text-[8px] text-muted-foreground uppercase font-bold">Prom</p>
-                  <p className="text-xs font-black text-foreground">{p.recent_avg.toFixed(1)}</p>
+              <div className="grid grid-cols-3 gap-2 mt-2.5 text-center">
+                <div className="bg-background/80 rounded-xl p-2 border border-border/40">
+                  <p className="text-[9px] text-muted-foreground uppercase font-bold">Promedio</p>
+                  <p className="text-xs sm:text-sm font-black text-foreground">{p.recent_avg.toFixed(1)}</p>
                 </div>
-                <div className="bg-background rounded-lg p-1.5 border border-border/30">
-                  <p className="text-[8px] text-muted-foreground uppercase font-bold">Casa</p>
-                  <p className="text-xs font-black text-foreground">{p.home_hits ?? 0}/{p.home_total ?? 0}</p>
+                <div className="bg-background/80 rounded-xl p-2 border border-border/40">
+                  <p className="text-[9px] text-muted-foreground uppercase font-bold">Casa</p>
+                  <p className="text-xs sm:text-sm font-black text-foreground">{p.home_hits ?? 0}/{p.home_total ?? 0}</p>
                 </div>
-                <div className="bg-background rounded-lg p-1.5 border border-border/30">
-                  <p className="text-[8px] text-muted-foreground uppercase font-bold">Fuera</p>
-                  <p className="text-xs font-black text-foreground">{p.away_hits ?? 0}/{p.away_total ?? 0}</p>
+                <div className="bg-background/80 rounded-xl p-2 border border-border/40">
+                  <p className="text-[9px] text-muted-foreground uppercase font-bold">Fuera</p>
+                  <p className="text-xs sm:text-sm font-black text-foreground">{p.away_hits ?? 0}/{p.away_total ?? 0}</p>
                 </div>
               </div>
             </div>

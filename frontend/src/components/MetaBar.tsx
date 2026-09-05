@@ -43,16 +43,19 @@ export default function MetaBar() {
   if (!meta || (!meta.last_update && !meta.last_game_date)) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-muted-foreground animate-in fade-in duration-300">
+    <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-muted-foreground animate-in fade-in duration-300">
       {meta.last_update && (
-        <span className="inline-flex items-center gap-1.5 bg-card border border-border rounded-lg px-3 py-1.5">
-          <RefreshCw className="w-3 h-3 text-hit" />
+        <span className="inline-flex items-center gap-2 bg-card/80 backdrop-blur-sm border border-border/80 rounded-xl px-3 py-1.5 shadow-sm">
+          <span className="relative flex h-2 w-2">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-hit opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-hit"></span>
+          </span>
           Actualizado hace {formatAgo(meta.last_update)}
         </span>
       )}
       {meta.last_game_date && (
-        <span className="inline-flex items-center gap-1.5 bg-card border border-border rounded-lg px-3 py-1.5">
-          <CalendarDays className="w-3 h-3 text-hit" />
+        <span className="inline-flex items-center gap-1.5 bg-card/80 backdrop-blur-sm border border-border/80 rounded-xl px-3 py-1.5 shadow-sm">
+          <CalendarDays className="w-3.5 h-3.5 text-hit" />
           Último partido NBA: {formatDate(meta.last_game_date)}
         </span>
       )}
