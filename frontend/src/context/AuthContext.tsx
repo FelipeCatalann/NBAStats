@@ -58,7 +58,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isSavedModalOpen, setIsSavedModalOpen] = useState(false);
   const [savedPlayers, setSavedPlayers] = useState<SavedPlayer[]>([]);
 
-  // Cargar jugadores guardados desde metadata o localStorage
   const loadSavedPlayers = useCallback((currentUser: User | null) => {
     if (!currentUser) {
       setSavedPlayers([]);
@@ -84,7 +83,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Cargar perfil desde la base de datos
   const fetchProfile = useCallback(async (userId: string, currentUser?: User) => {
     try {
       const { data, error } = await supabase
@@ -100,7 +98,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (data) {
         setProfile(data);
       } else if (currentUser) {
-        // Fallback inmediato con los metadatos de Google si aún no se sincroniza la DB
         const rawMeta = currentUser.user_metadata || {};
         const emailPrefix = (currentUser.email?.split('@')[0] || 'usuario').replace(/[^a-zA-Z0-9_]/g, '').toLowerCase();
         setProfile({
@@ -116,7 +113,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Inicializar y escuchar cambios de sesión en Supabase Auth
   useEffect(() => {
     let mounted = true;
 
@@ -178,7 +174,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const openSavedModal = () => setIsSavedModalOpen(true);
   const closeSavedModal = () => setIsSavedModalOpen(false);
 
-  // Alternar guardado de jugador
   const toggleSavePlayer = async (player: { id: number; name: string; team?: string }) => {
     if (!user) {
       openAuthModal();
@@ -216,7 +211,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return savedPlayers.some((p) => p.id === id);
   };
 
-  // Iniciar sesión con Google OAuth
   const signInWithGoogle = async () => {
     try {
       const redirectUrl = typeof window !== 'undefined' ? window.location.origin : 'https://nbastatslan.pages.dev';
@@ -239,10 +233,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  // Enviar código PIN de 6 dígitos al correo
   const sendEmailOtp = async (email: string) => {
     try {
-      const cleanEmail = email.trim().toLowerCase();
+      const cleanEmail = email
+        .replace(/[\u200B-\u200D\uFEFF\u200E\u200F\u202A-\u202E\u0000-\u001F\u007F-\u009F]/g, '')
+        .replace(/['";\\<>/`$(){}\[\]|=+*^~]/g, '')
+        .replace(/\s+/g, '')
+        .trim()
+        .toLowerCase();
+
+      const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,63}$/;
+      if (!EMAIL_REGEX.test(cleanEmail)) {
+        throw new Error('Dirección de correo electrónico inválida.');
+      }
+
       const { error } = await supabase.auth.signInWithOtp({
         email: cleanEmail,
         options: {
@@ -257,11 +261,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  // Verificar código PIN de 6 dígitos
   const verifyEmailOtp = async (email: string, token: string) => {
     try {
-      const cleanEmail = email.trim().toLowerCase();
-      const cleanToken = token.trim();
+      const cleanEmail = email
+        .replace(/[\u200B-\u200D\uFEFF\u200E\u200F\u202A-\u202E\u0000-\u001F\u007F-\u009F]/g, '')
+        .replace(/['";\\<>/`$(){}\[\]|=+*^~]/g, '')
+        .replace(/\s+/g, '')
+        .trim()
+        .toLowerCase();
+      const cleanToken = token.replace(/[^0-9]/g, '').slice(0, 6);
       const { data, error } = await supabase.auth.verifyOtp({
         email: cleanEmail,
         token: cleanToken,
@@ -280,7 +288,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  // Cerrar sesión
   const signOut = async () => {
     try {
       await supabase.auth.signOut();
@@ -293,7 +300,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  // Actualizar nombre de usuario personalizado
   const updateUsername = async (newUsername: string): Promise<{ success: boolean; error?: string }> => {
     if (!user) {
       return { success: false, error: 'Debes iniciar sesión para cambiar tu nombre de usuario.' };
@@ -308,7 +314,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     try {
-      // Verificar si ya existe en profiles
       const { data: existing } = await supabase
         .from('profiles')
         .select('id')

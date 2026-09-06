@@ -10,7 +10,6 @@ export default function UserMenu() {
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // Cerrar al hacer clic fuera
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
@@ -25,14 +24,12 @@ export default function UserMenu() {
     };
   }, [isOpen]);
 
-  // Esqueleto de carga sin parpadeos
   if (isLoading) {
     return (
       <div className="h-9 w-24 sm:w-28 rounded-xl bg-secondary/60 animate-pulse border border-border/50" />
     );
   }
 
-  // Estado: Usuario NO autenticado
   if (!user) {
     return (
       <button
@@ -45,13 +42,11 @@ export default function UserMenu() {
     );
   }
 
-  // Estado: Usuario Autenticado
   const avatarUrl = profile?.avatar_url || user.user_metadata?.avatar_url || user.user_metadata?.picture;
   const username = profile?.username || (user.email?.split('@')[0] || 'fan').toLowerCase();
 
   return (
     <div className="relative" ref={menuRef}>
-      {/* Botón de Perfil */}
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="flex items-center gap-2 p-1 sm:px-2.5 sm:py-1.5 rounded-xl bg-secondary/70 hover:bg-secondary border border-border/80 hover:border-hit/40 transition-all duration-200 active:scale-95 cursor-pointer select-none"
@@ -79,10 +74,8 @@ export default function UserMenu() {
         <ChevronDown className={`w-3.5 h-3.5 text-muted-foreground transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
-      {/* Menú Desplegable */}
       {isOpen && (
         <div className="absolute right-0 mt-2 w-64 sm:w-72 bg-card/95 border border-border/90 rounded-2xl p-2 shadow-2xl shadow-black/50 backdrop-blur-xl z-50 animate-in fade-in zoom-in-95 duration-150">
-          {/* Cabecera del Perfil */}
           <div className="p-3 border-b border-border/60 flex items-center gap-3">
             {avatarUrl ? (
               <img
@@ -106,7 +99,6 @@ export default function UserMenu() {
             </div>
           </div>
 
-          {/* Opciones de Perfil */}
           <div className="py-1.5 space-y-0.5">
             <button
               onClick={() => {
@@ -141,7 +133,6 @@ export default function UserMenu() {
             </button>
           </div>
 
-          {/* Apartado Legal y Transparencia */}
           <div className="pt-2 pb-1 border-t border-border/60">
             <p className="px-3 py-1 text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
               Legal y Transparencia
@@ -164,7 +155,6 @@ export default function UserMenu() {
             </Link>
           </div>
 
-          {/* Cerrar Sesión */}
           <div className="pt-1.5 border-t border-border/60">
             <button
               onClick={() => {

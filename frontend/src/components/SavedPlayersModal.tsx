@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useEffect } from 'react';
-import { X, Bookmark, Trash2, ArrowRight, User } from 'lucide-react';
-import { useAuth, SavedPlayer } from '@/context/AuthContext';
+import { X, Bookmark, Trash2, ArrowRight } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
 
 interface SavedPlayersModalProps {
   onSelectPlayer: (player: { id: number; name: string }) => void;
@@ -21,7 +21,6 @@ export default function SavedPlayersModal({ onSelectPlayer }: SavedPlayersModalP
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isSavedModalOpen, closeSavedModal]);
 
-  // Bloquear scroll de la página de fondo mientras el modal esté abierto
   useEffect(() => {
     if (isSavedModalOpen) {
       const originalOverflow = document.body.style.overflow;
@@ -36,21 +35,18 @@ export default function SavedPlayersModal({ onSelectPlayer }: SavedPlayersModalP
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-sm select-none animate-in fade-in duration-200">
-      {/* Backdrop click */}
       <div 
         className="absolute inset-0" 
         onClick={closeSavedModal} 
         aria-hidden="true" 
       />
 
-      {/* Modal Card */}
       <div 
         role="dialog"
         aria-modal="true"
         aria-labelledby="saved-players-title"
         className="relative w-full max-w-lg bg-[#0c1015] border border-border/80 rounded-3xl p-6 sm:p-7 shadow-2xl text-foreground overflow-hidden z-10 animate-in zoom-in-95 duration-200 flex flex-col max-h-[85vh]"
       >
-        {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-border/60">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-hit/10 text-hit border border-hit/20">
@@ -75,7 +71,6 @@ export default function SavedPlayersModal({ onSelectPlayer }: SavedPlayersModalP
           </button>
         </div>
 
-        {/* Content list */}
         <div className="flex-1 overflow-y-auto py-4 space-y-2.5 scrollbar-thin">
           {savedPlayers.length === 0 ? (
             <div className="text-center py-12 px-4 space-y-3">
@@ -93,7 +88,6 @@ export default function SavedPlayersModal({ onSelectPlayer }: SavedPlayersModalP
                 key={player.id}
                 className="group flex items-center justify-between p-3 rounded-2xl bg-secondary/40 hover:bg-secondary/80 border border-border/60 hover:border-hit/40 transition-all duration-200"
               >
-                {/* Clickable player button */}
                 <button
                   onClick={() => {
                     onSelectPlayer({ id: player.id, name: player.name });
@@ -120,7 +114,6 @@ export default function SavedPlayersModal({ onSelectPlayer }: SavedPlayersModalP
                   <ArrowRight className="w-4 h-4 text-muted-foreground group-hover:text-hit group-hover:translate-x-0.5 transition-all mr-2 shrink-0 opacity-0 group-hover:opacity-100 hidden sm:block" />
                 </button>
 
-                {/* Remove button */}
                 <button
                   onClick={() => toggleSavePlayer(player)}
                   title="Quitar de guardados"

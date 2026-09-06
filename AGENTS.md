@@ -6,6 +6,10 @@
 - **Errores comunes a evitar:** "tenés" → "tienes", "podés" → "puedes", "querés" → "quieres", "hacés" → "haces", "vas a" → "irás a" o reestructurar la frase.
 - Aplicar también en el código (mensajes, logs, comentarios, texto de UI en español).
 
+## Code Comments Rule
+- **Prohibido agregar comentarios en el código** a menos que el usuario lo solicite explícitamente ("no usar comentarios en código si no te lo pido").
+- Mantener el código limpio, legible y autoexplicativo sin comentarios innecesarios (`// ...`, `/* ... */`, `# ...`).
+
 ## Project Overview
 NBA sports betting analytics app (player props, inspired by prop.cash). Shows trending players ranked by hit rate with player images from NBA CDN, detailed player dashboards with game logs, interactive charts, configurable betting lines, and combo stats (PRA, PR, PA, RA, STL+BLK). Redesign v2 with bento grid layout, animations (`tailwindcss-animate`), and responsive breakpoints.
 

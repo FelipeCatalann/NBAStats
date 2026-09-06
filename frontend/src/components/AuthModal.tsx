@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { X, Mail, KeyRound, ArrowLeft, ArrowRight, RefreshCw, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { X, Mail, KeyRound, ArrowLeft, ArrowRight, RefreshCw, AlertCircle } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
 export default function AuthModal() {
@@ -13,25 +13,21 @@ export default function AuthModal() {
   const [otp, setOtp] = useState<string[]>(['', '', '', '', '', '']);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [countdown, setCountdown] = useState(0);
 
   const otpInputsRef = useRef<(HTMLInputElement | null)[]>([]);
 
-  // Reiniciar estado al cerrar
   useEffect(() => {
     if (!isAuthModalOpen) {
       setStep('email');
       setEmail('');
       setOtp(['', '', '', '', '', '']);
       setError(null);
-      setSuccessMsg(null);
       setCountdown(0);
       setIsLoading(false);
     }
   }, [isAuthModalOpen]);
 
-  // Temporizador para reenvío de PIN
   useEffect(() => {
     if (countdown <= 0) return;
     const timer = setInterval(() => {
@@ -40,7 +36,6 @@ export default function AuthModal() {
     return () => clearInterval(timer);
   }, [countdown]);
 
-  // Manejar tecla Escape para cerrar
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isAuthModalOpen) {
@@ -51,7 +46,6 @@ export default function AuthModal() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isAuthModalOpen, closeAuthModal]);
 
-  // Bloquear scroll del fondo mientras el modal está abierto
   useEffect(() => {
     if (isAuthModalOpen) {
       const originalOverflow = document.body.style.overflow;
@@ -64,15 +58,29 @@ export default function AuthModal() {
 
   if (!isAuthModalOpen) return null;
 
-  // Enviar código PIN al correo
+  const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value;
+    const strippedInvisible = raw.replace(/[\u200B-\u200D\uFEFF\u200E\u200F\u202A-\u202E\u0000-\u001F\u007F-\u009F]/g, '');
+    const sanitized = strippedInvisible.replace(/['";\\<>/`$(){}\[\]|=+*^~]/g, '').replace(/\s+/g, '');
+    setEmail(sanitized.slice(0, 100));
+  };
+
   const handleSendOtp = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setError(null);
-    setSuccessMsg(null);
 
-    const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail || !cleanEmail.includes('@') || !cleanEmail.includes('.')) {
-      setError('Por favor ingresa una dirección de correo electrónico válida.');
+    const cleanEmail = email
+      .replace(/[\u200B-\u200D\uFEFF\u200E\u200F\u202A-\u202E\u0000-\u001F\u007F-\u009F]/g, '')
+      .replace(/['";\\<>/`$(){}\[\]|=+*^~]/g, '')
+      .replace(/\s+/g, '')
+      .trim()
+      .toLowerCase();
+
+    const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,63}$/;
+    const DANGEROUS_PATTERNS = /(--|\/\*|\*\/|union|select|insert|drop|delete|update|exec|script|<|>)/i;
+
+    if (!cleanEmail || !EMAIL_REGEX.test(cleanEmail) || DANGEROUS_PATTERNS.test(cleanEmail)) {
+      setError('Por favor ingresa una dirección de correo electrónico válida y segura.');
       return;
     }
 
@@ -87,37 +95,31 @@ export default function AuthModal() {
 
     setStep('otp');
     setCountdown(60);
-    setSuccessMsg(`Enviamos un PIN de 6 dígitos a ${cleanEmail}`);
     setTimeout(() => {
       otpInputsRef.current[0]?.focus();
     }, 100);
   };
 
-  // Reenviar PIN
   const handleResendOtp = async () => {
     if (countdown > 0 || isLoading) return;
     await handleSendOtp();
   };
 
-  // Manejar entrada en cada casilla del PIN
   const handleOtpChange = (index: number, val: string) => {
     const char = val.replace(/[^0-9]/g, '').slice(-1);
     const newOtp = [...otp];
     newOtp[index] = char;
     setOtp(newOtp);
 
-    // Auto avanzar al siguiente casillero
     if (char && index < 5) {
       otpInputsRef.current[index + 1]?.focus();
     }
 
-    // Si se completaron los 6 dígitos, verificar automáticamente
     if (char && index === 5 && newOtp.every((digit) => digit !== '')) {
       handleVerifyOtp(undefined, newOtp.join(''));
     }
   };
 
-  // Teclas especiales en casilleros (Backspace, flechas)
   const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Backspace') {
       if (!otp[index] && index > 0) {
@@ -130,7 +132,6 @@ export default function AuthModal() {
     }
   };
 
-  // Pegar código completo de 6 dígitos
   const handleOtpPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     e.preventDefault();
     const pasted = e.clipboardData.getData('text').replace(/[^0-9]/g, '').slice(0, 6);
@@ -150,7 +151,6 @@ export default function AuthModal() {
     }
   };
 
-  // Verificar código PIN
   const handleVerifyOtp = async (e?: React.FormEvent, tokenToVerify?: string) => {
     if (e) e.preventDefault();
     setError(null);
@@ -175,25 +175,21 @@ export default function AuthModal() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md select-none animate-in fade-in duration-200">
-      {/* Click outside backdrop */}
       <div 
         className="absolute inset-0" 
         onClick={closeAuthModal} 
         aria-hidden="true" 
       />
 
-      {/* Modal Dialog */}
       <div 
         role="dialog"
         aria-modal="true"
         aria-labelledby="auth-modal-title"
         className="relative w-full max-w-md bg-[#0c1015] border border-border/80 rounded-3xl p-6 sm:p-8 shadow-2xl text-foreground overflow-hidden z-10 animate-in zoom-in-95 duration-200"
       >
-        {/* Subtle accent glow */}
         <div className="absolute -top-24 -right-24 w-48 h-48 bg-hit/15 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-hit/10 rounded-full blur-3xl pointer-events-none" />
 
-        {/* Close Button */}
         <button
           onClick={closeAuthModal}
           className="absolute top-5 right-5 p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
@@ -202,7 +198,6 @@ export default function AuthModal() {
           <X className="w-5 h-5" />
         </button>
 
-        {/* Header */}
         <div className="text-center mb-6">
           <h2 id="auth-modal-title" className="text-2xl font-black text-foreground tracking-tight">
             NBA Stats Feliwestt
@@ -214,7 +209,6 @@ export default function AuthModal() {
           </p>
         </div>
 
-        {/* Mensajes de Alerta / Éxito */}
         {error && (
           <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 flex items-center gap-2.5 text-xs text-red-400">
             <AlertCircle className="w-4 h-4 shrink-0" />
@@ -222,7 +216,6 @@ export default function AuthModal() {
           </div>
         )}
 
-        {/* PASO 1: Formulario de Correo */}
         {step === 'email' ? (
           <form onSubmit={handleSendOtp} className="space-y-4">
             <div>
@@ -230,15 +223,17 @@ export default function AuthModal() {
                 Correo Electrónico
               </label>
               <div className="relative">
-                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
                 <input
                   type="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={handleEmailChange}
                   placeholder="tu@correo.com"
                   required
                   autoFocus
-                  className="w-full pl-10 pr-4 py-3 rounded-xl bg-secondary/70 border border-border focus:border-hit focus:ring-1 focus:ring-hit outline-none text-foreground text-sm transition-all"
+                  autoComplete="email"
+                  maxLength={100}
+                  className="w-full pl-10 pr-4 py-3 rounded-xl bg-white text-black placeholder:text-gray-500 border border-gray-300 focus:border-hit focus:ring-2 focus:ring-hit/30 outline-none text-sm font-semibold transition-all shadow-inner"
                 />
               </div>
             </div>
@@ -258,7 +253,6 @@ export default function AuthModal() {
               )}
             </button>
 
-            {/* Separador */}
             <div className="relative my-4">
               <div className="absolute inset-0 flex items-center">
                 <div className="w-full border-t border-border/80" />
@@ -268,7 +262,6 @@ export default function AuthModal() {
               </div>
             </div>
 
-            {/* Google OAuth Button */}
             <button
               type="button"
               onClick={() => signInWithGoogle()}
@@ -296,9 +289,7 @@ export default function AuthModal() {
             </button>
           </form>
         ) : (
-          /* PASO 2: Verificación de PIN de 6 dígitos */
           <form onSubmit={(e) => handleVerifyOtp(e)} className="space-y-4">
-            {/* Mensaje destacado avisando que ponga el código que le llega al correo */}
             <div className="p-4 rounded-2xl bg-secondary/70 border border-hit/30 text-center space-y-1.5">
               <div className="w-10 h-10 rounded-xl bg-hit/15 text-hit flex items-center justify-center mx-auto mb-1 border border-hit/30">
                 <Mail className="w-5 h-5" />
@@ -322,7 +313,6 @@ export default function AuthModal() {
                   onClick={() => {
                     setStep('email');
                     setError(null);
-                    setSuccessMsg(null);
                   }}
                   className="text-xs text-muted-foreground hover:text-hit flex items-center gap-1 cursor-pointer transition-colors"
                 >
@@ -331,7 +321,6 @@ export default function AuthModal() {
                 </button>
               </div>
 
-              {/* Casilleros de 6 dígitos */}
               <div className="grid grid-cols-6 gap-2 sm:gap-2.5">
                 {otp.map((digit, index) => (
                   <input
@@ -365,7 +354,6 @@ export default function AuthModal() {
               )}
             </button>
 
-            {/* Reenviar PIN */}
             <div className="text-center pt-2">
               <button
                 type="button"
@@ -384,7 +372,6 @@ export default function AuthModal() {
           </form>
         )}
 
-        {/* Legal micro-copy */}
         <p className="text-[11px] text-center text-muted-foreground leading-relaxed px-2 mt-6">
           Al continuar, aceptas nuestras{' '}
           <Link 
