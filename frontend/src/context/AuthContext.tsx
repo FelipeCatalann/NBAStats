@@ -270,11 +270,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .trim()
         .toLowerCase();
       const cleanToken = token.replace(/[^0-9]/g, '').slice(0, 6);
-      const { data, error } = await supabase.auth.verifyOtp({
+      let { data, error } = await supabase.auth.verifyOtp({
         email: cleanEmail,
         token: cleanToken,
         type: 'email',
       });
+      if (error) {
+        const retry = await supabase.auth.verifyOtp({
+          email: cleanEmail,
+          token: cleanToken,
+          type: 'signup',
+        });
+        if (!retry.error) {
+          data = retry.data;
+          error = null;
+        }
+      }
       if (error) throw error;
       if (data.user) {
         setUser(data.user);
