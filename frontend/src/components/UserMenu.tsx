@@ -47,7 +47,6 @@ export default function UserMenu() {
 
   // Estado: Usuario Autenticado
   const avatarUrl = profile?.avatar_url || user.user_metadata?.avatar_url || user.user_metadata?.picture;
-  const displayName = profile?.full_name || user.user_metadata?.full_name || user.user_metadata?.name || 'Usuario';
   const username = profile?.username || (user.email?.split('@')[0] || 'fan').toLowerCase();
 
   return (
@@ -62,13 +61,13 @@ export default function UserMenu() {
           {avatarUrl ? (
             <img
               src={avatarUrl}
-              alt={displayName}
+              alt={`@${username}`}
               className="w-7 h-7 rounded-lg object-cover border border-border"
               referrerPolicy="no-referrer"
             />
           ) : (
             <div className="w-7 h-7 rounded-lg bg-hit/20 text-hit font-black text-xs flex items-center justify-center border border-hit/30">
-              {displayName.charAt(0).toUpperCase()}
+              {username.charAt(0).toUpperCase()}
             </div>
           )}
           <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-hit border-2 border-background" />
@@ -88,20 +87,17 @@ export default function UserMenu() {
             {avatarUrl ? (
               <img
                 src={avatarUrl}
-                alt={displayName}
+                alt={`@${username}`}
                 className="w-10 h-10 rounded-xl object-cover border border-border/80 shrink-0"
                 referrerPolicy="no-referrer"
               />
             ) : (
               <div className="w-10 h-10 rounded-xl bg-hit/20 text-hit font-black text-sm flex items-center justify-center shrink-0 border border-hit/30">
-                {displayName.charAt(0).toUpperCase()}
+                {username.charAt(0).toUpperCase()}
               </div>
             )}
             <div className="min-w-0 flex-1">
               <p className="text-xs sm:text-sm font-bold text-foreground truncate">
-                {displayName}
-              </p>
-              <p className="text-xs font-semibold text-hit truncate">
                 @{username}
               </p>
               <p className="text-[11px] text-muted-foreground truncate">

@@ -26,6 +26,8 @@ interface AuthContextType {
   openUsernameModal: () => void;
   closeUsernameModal: () => void;
   signInWithGoogle: () => Promise<{ error: Error | null }>;
+  sendEmailOtp: (email: string) => Promise<{ error: Error | null }>;
+  verifyEmailOtp: (email: string, token: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
   updateUsername: (newUsername: string) => Promise<{ success: boolean; error?: string }>;
   refreshProfile: () => Promise<void>;
@@ -153,6 +155,47 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  // Enviar código PIN de 6 dígitos al correo
+  const sendEmailOtp = async (email: string) => {
+    try {
+      const cleanEmail = email.trim().toLowerCase();
+      const { error } = await supabase.auth.signInWithOtp({
+        email: cleanEmail,
+        options: {
+          shouldCreateUser: true,
+        },
+      });
+      if (error) throw error;
+      return { error: null };
+    } catch (err: any) {
+      console.error('Error al enviar PIN por correo:', err);
+      return { error: err };
+    }
+  };
+
+  // Verificar código PIN de 6 dígitos
+  const verifyEmailOtp = async (email: string, token: string) => {
+    try {
+      const cleanEmail = email.trim().toLowerCase();
+      const cleanToken = token.trim();
+      const { data, error } = await supabase.auth.verifyOtp({
+        email: cleanEmail,
+        token: cleanToken,
+        type: 'email',
+      });
+      if (error) throw error;
+      if (data.user) {
+        setUser(data.user);
+        setSession(data.session);
+        await fetchProfile(data.user.id, data.user);
+      }
+      return { error: null };
+    } catch (err: any) {
+      console.error('Error al verificar PIN:', err);
+      return { error: err };
+    }
+  };
+
   // Cerrar sesión
   const signOut = async () => {
     try {
@@ -233,6 +276,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         openUsernameModal,
         closeUsernameModal,
         signInWithGoogle,
+        sendEmailOtp,
+        verifyEmailOtp,
         signOut,
         updateUsername,
         refreshProfile,
