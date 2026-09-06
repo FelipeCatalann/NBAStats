@@ -51,6 +51,17 @@ export default function AuthModal() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isAuthModalOpen, closeAuthModal]);
 
+  // Bloquear scroll del fondo mientras el modal está abierto
+  useEffect(() => {
+    if (isAuthModalOpen) {
+      const originalOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = originalOverflow;
+      };
+    }
+  }, [isAuthModalOpen]);
+
   if (!isAuthModalOpen) return null;
 
   // Enviar código PIN al correo
@@ -163,7 +174,7 @@ export default function AuthModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black select-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md select-none animate-in fade-in duration-200">
       {/* Click outside backdrop */}
       <div 
         className="absolute inset-0" 
@@ -199,7 +210,7 @@ export default function AuthModal() {
           <p className="text-xs sm:text-sm text-muted-foreground mt-1.5 leading-relaxed">
             {step === 'email' 
               ? 'Ingresa tu correo para recibir tu PIN de acceso o continúa con Google.' 
-              : 'Escribe el PIN de 6 dígitos enviado a tu correo.'}
+              : 'Ingresa el PIN de 6 dígitos que enviamos a tu correo para acceder.'}
           </p>
         </div>
 
@@ -208,13 +219,6 @@ export default function AuthModal() {
           <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 flex items-center gap-2.5 text-xs text-red-400">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
-          </div>
-        )}
-
-        {successMsg && !error && (
-          <div className="mb-4 p-3 rounded-xl bg-hit/10 border border-hit/30 flex items-center gap-2.5 text-xs text-hit">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{successMsg}</span>
           </div>
         )}
 
@@ -248,7 +252,7 @@ export default function AuthModal() {
                 <div className="w-4 h-4 border-2 border-background border-t-transparent rounded-full animate-spin" />
               ) : (
                 <>
-                  <span>Enviar PIN de 6 dígitos</span>
+                  <span>Continuar</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
@@ -294,11 +298,24 @@ export default function AuthModal() {
         ) : (
           /* PASO 2: Verificación de PIN de 6 dígitos */
           <form onSubmit={(e) => handleVerifyOtp(e)} className="space-y-4">
+            {/* Mensaje destacado avisando que ponga el código que le llega al correo */}
+            <div className="p-4 rounded-2xl bg-secondary/70 border border-hit/30 text-center space-y-1.5">
+              <div className="w-10 h-10 rounded-xl bg-hit/15 text-hit flex items-center justify-center mx-auto mb-1 border border-hit/30">
+                <Mail className="w-5 h-5" />
+              </div>
+              <h3 className="text-sm font-bold text-foreground">
+                Revisa tu correo electrónico
+              </h3>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Ingresa el código PIN de 6 dígitos que enviamos a <span className="font-bold text-foreground">{email}</span> para completar tu acceso:
+              </p>
+            </div>
+
             <div>
               <div className="flex items-center justify-between mb-2">
                 <label className="text-xs font-bold text-muted-foreground flex items-center gap-1.5">
                   <KeyRound className="w-3.5 h-3.5 text-hit" />
-                  <span>Ingresa el PIN de 6 dígitos</span>
+                  <span>Código de 6 dígitos</span>
                 </label>
                 <button
                   type="button"

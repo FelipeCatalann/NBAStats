@@ -21,6 +21,17 @@ export default function SavedPlayersModal({ onSelectPlayer }: SavedPlayersModalP
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isSavedModalOpen, closeSavedModal]);
 
+  // Bloquear scroll de la página de fondo mientras el modal esté abierto
+  useEffect(() => {
+    if (isSavedModalOpen) {
+      const originalOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = originalOverflow;
+      };
+    }
+  }, [isSavedModalOpen]);
+
   if (!isSavedModalOpen) return null;
 
   return (
