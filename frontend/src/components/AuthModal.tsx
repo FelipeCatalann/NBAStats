@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { X, Sparkles, Mail, KeyRound, ArrowLeft, ArrowRight, RefreshCw, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { X, Mail, KeyRound, ArrowLeft, ArrowRight, RefreshCw, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
 export default function AuthModal() {
@@ -193,10 +193,6 @@ export default function AuthModal() {
 
         {/* Header */}
         <div className="text-center mb-6">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-hit/10 border border-hit/20 text-hit text-xs font-bold uppercase tracking-wider mb-3">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Acceso Seguro</span>
-          </div>
           <h2 id="auth-modal-title" className="text-2xl font-black text-foreground tracking-tight">
             NBA Stats Feliwestt
           </h2>
