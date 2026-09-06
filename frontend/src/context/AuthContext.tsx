@@ -120,13 +120,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         if (typeof window !== 'undefined') {
           const url = new URL(window.location.href);
-          const oauthError = url.searchParams.get('error_description') || url.searchParams.get('error');
+          const hashStr = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash;
+          const hashParams = new URLSearchParams(hashStr);
+          const oauthError = url.searchParams.get('error_description') || url.searchParams.get('error') || hashParams.get('error_description') || hashParams.get('error');
           if (oauthError) {
-            console.error('Error de OAuth recibido:', oauthError);
+            console.error('Error de autenticación recibido:', oauthError);
             url.searchParams.delete('error');
             url.searchParams.delete('error_description');
             url.searchParams.delete('error_code');
-            window.history.replaceState({}, '', url.pathname + (url.search ? url.search : '') + url.hash);
+            window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
           }
 
           const code = url.searchParams.get('code');

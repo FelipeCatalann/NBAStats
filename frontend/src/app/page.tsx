@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import PlayerSearch from "@/components/PlayerSearch";
 import PlayerCard from "@/components/PlayerCard";
@@ -58,37 +58,43 @@ export default function Home() {
     setLocation('all');
   }, [selectedPlayer, fetchPlayerStats]);
 
-  const processedGames = playerStats.map(game => {
-    const pts = Number(game.pts ?? 0);
-    const reb = Number(game.reb ?? 0);
-    const ast = Number(game.ast ?? 0);
-    const stl = Number(game.stl ?? 0);
-    const blk = Number(game.blk ?? 0);
-    const fg3m = Number(game.fg3m ?? 0);
-    const tov = Number(game.tov ?? 0);
+  const processedGames = useMemo(() => {
+    return playerStats.map(game => {
+      const pts = Number(game.pts ?? 0);
+      const reb = Number(game.reb ?? 0);
+      const ast = Number(game.ast ?? 0);
+      const stl = Number(game.stl ?? 0);
+      const blk = Number(game.blk ?? 0);
+      const fg3m = Number(game.fg3m ?? 0);
+      const tov = Number(game.tov ?? 0);
 
-    return {
-      ...game,
-      pts, reb, ast, stl, blk, fg3m, tov,
-      pts_reb_ast: pts + reb + ast,
-      pts_reb: pts + reb,
-      pts_ast: pts + ast,
-      reb_ast: reb + ast,
-      stl_blk: stl + blk,
-    };
-  });
+      return {
+        ...game,
+        pts, reb, ast, stl, blk, fg3m, tov,
+        pts_reb_ast: pts + reb + ast,
+        pts_reb: pts + reb,
+        pts_ast: pts + ast,
+        reb_ast: reb + ast,
+        stl_blk: stl + blk,
+      };
+    });
+  }, [playerStats]);
 
-  const filteredGames = processedGames.filter(game => {
-    if (location === 'home') return game.home === true;
-    if (location === 'away') return game.home === false;
-    return true;
-  });
+  const filteredGames = useMemo(() => {
+    return processedGames.filter(game => {
+      if (location === 'home') return game.home === true;
+      if (location === 'away') return game.home === false;
+      return true;
+    });
+  }, [processedGames, location]);
 
-  const displayedGames = filteredGames.slice(0, range);
+  const displayedGames = useMemo(() => {
+    return filteredGames.slice(0, range);
+  }, [filteredGames, range]);
 
   const isUnderStat = statKey === 'tov';
 
-  const calculateSeasonAverages = () => {
+  const statsAvg = useMemo(() => {
     if (displayedGames.length === 0) return { avg: "0.0", avgNum: 0, hitRate: 0, hits: 0 };
     let totalStat = 0;
     let hits = 0;
@@ -105,17 +111,13 @@ export default function Home() {
       hitRate: Math.round((hits / displayedGames.length) * 100),
       hits: hits
     };
-  };
+  }, [displayedGames, statKey, isUnderStat, line]);
 
-  const statsAvg = calculateSeasonAverages();
-
-  // Helper to compute betting line (.5 above floor)
   const getPropLine = (avgValue: number) => {
     if (avgValue <= 0) return 0.5;
     return Math.max(0.5, Math.floor(avgValue) + 0.5);
   };
 
-  // Synchronous handler when user clicks a stat chip
   const handleStatChange = (newStat: string) => {
     setStatKey(newStat);
     if (displayedGames.length > 0) {
@@ -128,7 +130,6 @@ export default function Home() {
     }
   };
 
-  // Automatically adapt line when player data loads or sample range changes
   useEffect(() => {
     if (displayedGames.length > 0) {
       let sum = 0;
@@ -138,7 +139,7 @@ export default function Home() {
       const avg = sum / displayedGames.length;
       setLine(getPropLine(avg));
     }
-  }, [displayedGames, statKey, selectedPlayer?.id]);
+  }, [selectedPlayer?.id, statKey, range, location]);
 
   const handleSelectPlayer = (player: {id: number, name: string}) => {
     setStatKey(trendingStat);
@@ -152,7 +153,6 @@ export default function Home() {
 
   return (
     <main className="min-h-screen bg-background">
-      {/* Header */}
       <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border">
         <div className="max-w-7xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 shrink-0">
@@ -184,8 +184,7 @@ export default function Home() {
         </div>
       </header>
 
-      <div className="max-w-7xl mx-auto px-4 md:px-8 py-6 space-y-6">
-        {/* Trending View */}
+      <div className={selectedPlayer ? "max-w-6xl mx-auto px-4 md:px-6 py-5 space-y-5" : "max-w-7xl mx-auto px-4 md:px-8 py-6 space-y-6"}>
         {!selectedPlayer && (
           <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
             <MetaBar />
@@ -228,10 +227,8 @@ export default function Home() {
           </div>
         )}
 
-        {/* Player Dashboard */}
         {selectedPlayer && (
-          <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
-            {/* Player Info Bar */}
+          <div className="space-y-5 animate-in fade-in slide-in-from-bottom-4 duration-300">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <button
                 onClick={handleBackToTrending}
@@ -251,7 +248,6 @@ export default function Home() {
               onToggleSave={() => toggleSavePlayer(selectedPlayer)}
             />
 
-            {/* Sticky/Prominent Stat Selector DIRECTLY ABOVE CHART */}
             <div className="bg-card/90 backdrop-blur-md border border-border/80 rounded-2xl p-4 sm:p-5 shadow-lg shadow-black/10 space-y-4">
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -263,7 +259,6 @@ export default function Home() {
                   </span>
                 </div>
 
-                {/* Primary & Combo Stats in Smooth Horizontal Bar */}
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 scrollbar-none scroll-smooth -mx-4 px-4 sm:mx-0 sm:px-0">
                   {[
                     { label: 'PTS', val: 'pts' },
@@ -294,9 +289,7 @@ export default function Home() {
                 </div>
               </div>
 
-              {/* Controls Bar: Betting Line & Filters */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-3 border-t border-border/60 items-center">
-                {/* Betting Line Adjuster with Generous Buttons */}
                 <div className="md:col-span-6 bg-background/80 border border-border/80 rounded-xl p-2.5 flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider shrink-0 pl-1">
                     Línea ({statKey.replace(/_/g, '+').toUpperCase()}):
@@ -331,9 +324,7 @@ export default function Home() {
                   </div>
                 </div>
 
-                {/* Filters: Location & Range */}
                 <div className="md:col-span-6 flex flex-wrap sm:flex-nowrap items-center justify-between sm:justify-end gap-2.5">
-                  {/* Location Switcher */}
                   <div className="inline-flex bg-background/80 border border-border/80 rounded-xl p-1 gap-0.5">
                     {(['all', 'home', 'away'] as const).map((loc) => (
                       <button
@@ -350,7 +341,6 @@ export default function Home() {
                     ))}
                   </div>
 
-                  {/* Sample Range */}
                   <div className="inline-flex bg-background/80 border border-border/80 rounded-xl p-1 gap-0.5">
                     {([5, 10, 20, 30] as const).map((r) => {
                       const totalAvailable = filteredGames.length;
@@ -406,7 +396,6 @@ export default function Home() {
                     avg={statsAvg.avgNum} 
                   />
 
-                  {/* Summary Cards */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
                     <div className="bg-card/90 border border-border/80 rounded-2xl p-4 sm:p-5 shadow-sm">
                       <div className="flex items-center gap-1.5 mb-1 text-muted-foreground">
@@ -449,7 +438,6 @@ export default function Home() {
                     </div>
                   </div>
 
-                  {/* Last Game Breakdown */}
                   {playerStats.length > 0 && (
                     <div className="bg-card/90 border border-border/80 rounded-2xl p-4 sm:p-5 shadow-sm">
                       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-1 mb-4">
@@ -498,7 +486,6 @@ export default function Home() {
         )}
       </div>
 
-      {/* Footer */}
       <footer className="mt-16 border-t border-border/40 py-8 text-center text-xs text-muted-foreground">
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p>© {new Date().getFullYear()} NBA Stats Feliwestt. Todos los derechos reservados.</p>
@@ -512,7 +499,6 @@ export default function Home() {
           </div>
         </div>
       </footer>
-      {/* Modal de Jugadores Guardados */}
       <SavedPlayersModal onSelectPlayer={handleSelectPlayer} />
     </main>
   );
