@@ -14,6 +14,13 @@ export interface UserProfile {
   updated_at?: string;
 }
 
+export interface SavedPlayer {
+  id: number;
+  name: string;
+  team?: string;
+  addedAt?: string;
+}
+
 interface AuthContextType {
   user: User | null;
   profile: UserProfile | null;
@@ -21,11 +28,19 @@ interface AuthContextType {
   isLoading: boolean;
   isAuthModalOpen: boolean;
   isUsernameModalOpen: boolean;
+  isSavedModalOpen: boolean;
+  savedPlayers: SavedPlayer[];
   openAuthModal: () => void;
   closeAuthModal: () => void;
   openUsernameModal: () => void;
   closeUsernameModal: () => void;
+  openSavedModal: () => void;
+  closeSavedModal: () => void;
+  toggleSavePlayer: (player: { id: number; name: string; team?: string }) => Promise<void>;
+  isPlayerSaved: (id: number) => boolean;
   signInWithGoogle: () => Promise<{ error: Error | null }>;
+  sendEmailOtp: (email: string) => Promise<{ error: Error | null }>;
+  verifyEmailOtp: (email: string, token: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
   updateUsername: (newUsername: string) => Promise<{ success: boolean; error?: string }>;
   refreshProfile: () => Promise<void>;
@@ -40,8 +55,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isUsernameModalOpen, setIsUsernameModalOpen] = useState(false);
+  const [isSavedModalOpen, setIsSavedModalOpen] = useState(false);
+  const [savedPlayers, setSavedPlayers] = useState<SavedPlayer[]>([]);
 
-  // Cargar perfil desde la base de datos
+  const loadSavedPlayers = useCallback((currentUser: User | null) => {
+    if (!currentUser) {
+      setSavedPlayers([]);
+      return;
+    }
+    try {
+      const metaSaved: SavedPlayer[] = currentUser.user_metadata?.saved_players || [];
+      if (Array.isArray(metaSaved) && metaSaved.length > 0) {
+        setSavedPlayers(metaSaved);
+        if (typeof window !== 'undefined') {
+          localStorage.setItem(`nba_saved_${currentUser.id}`, JSON.stringify(metaSaved));
+        }
+        return;
+      }
+      if (typeof window !== 'undefined') {
+        const local = localStorage.getItem(`nba_saved_${currentUser.id}`);
+        if (local) {
+          setSavedPlayers(JSON.parse(local));
+        }
+      }
+    } catch (e) {
+      console.error('Error al cargar jugadores guardados:', e);
+    }
+  }, []);
+
   const fetchProfile = useCallback(async (userId: string, currentUser?: User) => {
     try {
       const { data, error } = await supabase
@@ -57,13 +98,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (data) {
         setProfile(data);
       } else if (currentUser) {
-        // Fallback inmediato con los metadatos de Google si aún no se sincroniza la DB
         const rawMeta = currentUser.user_metadata || {};
         const emailPrefix = (currentUser.email?.split('@')[0] || 'usuario').replace(/[^a-zA-Z0-9_]/g, '').toLowerCase();
         setProfile({
           id: userId,
           username: emailPrefix,
-          full_name: rawMeta.full_name || rawMeta.name || emailPrefix,
+          full_name: null,
           avatar_url: rawMeta.avatar_url || rawMeta.picture || null,
           email: currentUser.email || null,
         });
@@ -73,12 +113,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Inicializar y escuchar cambios de sesión en Supabase Auth
   useEffect(() => {
     let mounted = true;
 
     async function initSession() {
       try {
+        if (typeof window !== 'undefined') {
+          const url = new URL(window.location.href);
+          const oauthError = url.searchParams.get('error_description') || url.searchParams.get('error');
+          if (oauthError) {
+            console.error('Error de OAuth recibido:', oauthError);
+            url.searchParams.delete('error');
+            url.searchParams.delete('error_description');
+            url.searchParams.delete('error_code');
+            window.history.replaceState({}, '', url.pathname + (url.search ? url.search : '') + url.hash);
+          }
+
+          const code = url.searchParams.get('code');
+          if (code) {
+            const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+            if (exchangeError) {
+              console.error('Error al intercambiar código PKCE:', exchangeError.message);
+            }
+            url.searchParams.delete('code');
+            url.searchParams.delete('type');
+            window.history.replaceState({}, '', url.pathname + (url.search ? url.search : '') + url.hash);
+          }
+        }
+
         const { data: { session: initialSession }, error } = await supabase.auth.getSession();
         if (error) {
           console.warn('Aviso al recuperar sesión inicial:', error.message);
@@ -89,6 +151,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setUser(initialSession?.user ?? null);
           if (initialSession?.user) {
             await fetchProfile(initialSession.user.id, initialSession.user);
+            loadSavedPlayers(initialSession.user);
+            setIsAuthModalOpen(false);
           }
         }
       } catch (e) {
@@ -111,8 +175,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (currentSession?.user) {
           await fetchProfile(currentSession.user.id, currentSession.user);
+          loadSavedPlayers(currentSession.user);
+          setIsAuthModalOpen(false);
         } else {
           setProfile(null);
+          setSavedPlayers([]);
         }
 
         setIsLoading(false);
@@ -123,14 +190,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       mounted = false;
       subscription.unsubscribe();
     };
-  }, [fetchProfile]);
+  }, [fetchProfile, loadSavedPlayers]);
 
   const openAuthModal = () => setIsAuthModalOpen(true);
   const closeAuthModal = () => setIsAuthModalOpen(false);
   const openUsernameModal = () => setIsUsernameModalOpen(true);
   const closeUsernameModal = () => setIsUsernameModalOpen(false);
+  const openSavedModal = () => setIsSavedModalOpen(true);
+  const closeSavedModal = () => setIsSavedModalOpen(false);
 
-  // Iniciar sesión con Google OAuth
+  const toggleSavePlayer = async (player: { id: number; name: string; team?: string }) => {
+    if (!user) {
+      openAuthModal();
+      return;
+    }
+
+    const exists = savedPlayers.some((p) => p.id === player.id);
+    let updated: SavedPlayer[];
+    if (exists) {
+      updated = savedPlayers.filter((p) => p.id !== player.id);
+    } else {
+      const newEntry: SavedPlayer = {
+        id: player.id,
+        name: player.name,
+        team: player.team || 'NBA',
+        addedAt: new Date().toISOString(),
+      };
+      updated = [newEntry, ...savedPlayers];
+    }
+
+    setSavedPlayers(updated);
+    try {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(`nba_saved_${user.id}`, JSON.stringify(updated));
+      }
+      await supabase.auth.updateUser({
+        data: { saved_players: updated },
+      });
+    } catch (err) {
+      console.error('Error al sincronizar jugador guardado:', err);
+    }
+  };
+
+  const isPlayerSaved = (id: number) => {
+    return savedPlayers.some((p) => p.id === id);
+  };
+
   const signInWithGoogle = async () => {
     try {
       const redirectUrl = typeof window !== 'undefined' ? window.location.origin : 'https://nbastatslan.pages.dev';
@@ -153,19 +258,84 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  // Cerrar sesión
+  const sendEmailOtp = async (email: string) => {
+    try {
+      const cleanEmail = email
+        .replace(/[\u200B-\u200D\uFEFF\u200E\u200F\u202A-\u202E\u0000-\u001F\u007F-\u009F]/g, '')
+        .replace(/['";\\<>/`$(){}\[\]|=+*^~]/g, '')
+        .replace(/\s+/g, '')
+        .trim()
+        .toLowerCase();
+
+      const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,63}$/;
+      if (!EMAIL_REGEX.test(cleanEmail)) {
+        throw new Error('Dirección de correo electrónico inválida.');
+      }
+
+      const { error } = await supabase.auth.signInWithOtp({
+        email: cleanEmail,
+        options: {
+          shouldCreateUser: true,
+        },
+      });
+      if (error) throw error;
+      return { error: null };
+    } catch (err: any) {
+      console.error('Error al enviar PIN por correo:', err);
+      return { error: err };
+    }
+  };
+
+  const verifyEmailOtp = async (email: string, token: string) => {
+    try {
+      const cleanEmail = email
+        .replace(/[\u200B-\u200D\uFEFF\u200E\u200F\u202A-\u202E\u0000-\u001F\u007F-\u009F]/g, '')
+        .replace(/['";\\<>/`$(){}\[\]|=+*^~]/g, '')
+        .replace(/\s+/g, '')
+        .trim()
+        .toLowerCase();
+      const cleanToken = token.replace(/[^0-9]/g, '').slice(0, 6);
+      let { data, error } = await supabase.auth.verifyOtp({
+        email: cleanEmail,
+        token: cleanToken,
+        type: 'email',
+      });
+      if (error) {
+        const retry = await supabase.auth.verifyOtp({
+          email: cleanEmail,
+          token: cleanToken,
+          type: 'signup',
+        });
+        if (!retry.error) {
+          data = retry.data;
+          error = null;
+        }
+      }
+      if (error) throw error;
+      if (data.user) {
+        setUser(data.user);
+        setSession(data.session);
+        await fetchProfile(data.user.id, data.user);
+      }
+      return { error: null };
+    } catch (err: any) {
+      console.error('Error al verificar PIN:', err);
+      return { error: err };
+    }
+  };
+
   const signOut = async () => {
     try {
       await supabase.auth.signOut();
       setUser(null);
       setSession(null);
       setProfile(null);
+      setSavedPlayers([]);
     } catch (err) {
       console.error('Error al cerrar sesión:', err);
     }
   };
 
-  // Actualizar nombre de usuario personalizado
   const updateUsername = async (newUsername: string): Promise<{ success: boolean; error?: string }> => {
     if (!user) {
       return { success: false, error: 'Debes iniciar sesión para cambiar tu nombre de usuario.' };
@@ -180,7 +350,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     try {
-      // Verificar si ya existe en profiles
       const { data: existing } = await supabase
         .from('profiles')
         .select('id')
@@ -197,7 +366,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .upsert({
           id: user.id,
           username: clean,
-          full_name: profile?.full_name || user.user_metadata?.full_name || clean,
+          full_name: null,
           avatar_url: profile?.avatar_url || user.user_metadata?.avatar_url || '',
           email: user.email,
           updated_at: new Date().toISOString(),
@@ -228,11 +397,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         isAuthModalOpen,
         isUsernameModalOpen,
+        isSavedModalOpen,
+        savedPlayers,
         openAuthModal,
         closeAuthModal,
         openUsernameModal,
         closeUsernameModal,
+        openSavedModal,
+        closeSavedModal,
+        toggleSavePlayer,
+        isPlayerSaved,
         signInWithGoogle,
+        sendEmailOtp,
+        verifyEmailOtp,
         signOut,
         updateUsername,
         refreshProfile,
