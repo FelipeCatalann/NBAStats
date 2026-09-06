@@ -40,18 +40,18 @@ export default function TrendingCard({ player, rank, statLabel, onSelect }: Tren
   return (
     <div
       onClick={() => onSelect({ id: player.player_id, name: player.name })}
-      className="group relative bg-card/80 backdrop-blur-sm border border-border/80 rounded-2xl p-4 desktop:p-5 hover:border-hit/60 cursor-pointer transition-all duration-200 hover:shadow-[0_0_24px_rgba(34,197,94,0.12)] active:scale-[0.98] overflow-hidden"
+      className="group relative bg-card/80 backdrop-blur-sm border border-border/80 rounded-2xl p-3.5 sm:p-4 desktop:p-5 hover:border-hit/60 cursor-pointer transition-all duration-200 hover:shadow-[0_0_24px_rgba(34,197,94,0.12)] active:scale-[0.98] overflow-hidden"
     >
       {/* Glow effect on hover */}
       <div className="absolute -inset-px rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" 
         style={{ boxShadow: player.hit_rate >= 60 ? 'inset 0 0 30px rgba(34,197,94,0.06)' : 'none' }}
       />
 
-      <div className="relative flex items-center gap-3 desktop:gap-4">
+      <div className="relative flex items-center gap-2.5 sm:gap-3 desktop:gap-4">
         {/* Rank Badge */}
         {rank <= 3 ? (
           <div
-            className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-lg sm:text-xl shrink-0 shadow-md border border-white/20 font-black"
+            className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-sm sm:text-lg shrink-0 shadow-md border border-white/20 font-black"
             style={{
               background: rank === 1 
                 ? 'linear-gradient(135deg, #F59E0B, #D97706)' 
@@ -64,24 +64,24 @@ export default function TrendingCard({ player, rank, statLabel, onSelect }: Tren
             {rank === 1 ? '1' : rank === 2 ? '2' : '3'}
           </div>
         ) : (
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-secondary/80 border border-border flex items-center justify-center text-xs font-black text-muted-foreground shrink-0">
+          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-secondary/80 border border-border flex items-center justify-center text-xs font-black text-muted-foreground shrink-0">
             #{rank}
           </div>
         )}
 
         {/* Player Image */}
-        <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-xl overflow-hidden bg-background shrink-0 border border-border/60 shadow-inner">
+        <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-xl overflow-hidden bg-background shrink-0 border border-border/60 shadow-inner">
           <img
             src={`https://cdn.nba.com/headshots/nba/latest/260x190/${player.player_id}.png`}
             alt={player.name}
-            className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
+            className="w-full h-full object-cover object-top group-hover:scale-110 transition-transform duration-300"
             loading="lazy"
           />
         </div>
 
         {/* Info */}
         <div className="flex-1 min-w-0">
-          <h3 className="text-sm desktop:text-base font-black text-foreground group-hover:text-hit transition-colors truncate desktop:line-clamp-2 leading-tight">
+          <h3 className="text-xs sm:text-sm desktop:text-base font-black text-foreground group-hover:text-hit transition-colors truncate desktop:line-clamp-2 leading-tight">
             {player.name}
           </h3>
           <p className="text-[10px] text-muted-foreground font-semibold">{player.team}</p>
