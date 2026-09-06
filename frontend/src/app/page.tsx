@@ -23,7 +23,7 @@ export default function Home() {
   const [fetchError, setFetchError] = useState<string | null>(null);
   
   const [statKey, setStatKey] = useState<string>('pts');
-  const [line, setLine] = useState(20.5);
+  const [line, setLine] = useState<number | null>(null);
   const [range, setRange] = useState<number>(10);
   const [location, setLocation] = useState<'all' | 'home' | 'away'>('all');
 
@@ -95,7 +95,7 @@ export default function Home() {
   const isUnderStat = statKey === 'tov';
 
   const statsAvg = useMemo(() => {
-    if (displayedGames.length === 0) return { avg: "0.0", avgNum: 0, hitRate: 0, hits: 0 };
+    if (displayedGames.length === 0 || line === null) return { avg: "0.0", avgNum: 0, hitRate: 0, hits: 0 };
     let totalStat = 0;
     let hits = 0;
     displayedGames.forEach(g => {
@@ -139,16 +139,19 @@ export default function Home() {
       const avg = sum / displayedGames.length;
       setLine(getPropLine(avg));
     }
-  }, [selectedPlayer?.id, statKey, range, location]);
+  }, [playerStats, statKey, range, location]);
 
   const handleSelectPlayer = (player: {id: number, name: string}) => {
     setStatKey(trendingStat);
+    setPlayerStats([]);
+    setLine(null);
     setSelectedPlayer(player);
   };
 
   const handleBackToTrending = () => {
     setSelectedPlayer(null);
     setPlayerStats([]);
+    setLine(null);
   };
 
   return (
@@ -298,25 +301,37 @@ export default function Home() {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setLine(prev => Math.max(0.5, Number((prev - 0.5).toFixed(1))))}
-                      className="w-9 h-9 flex items-center justify-center rounded-lg bg-secondary text-foreground hover:bg-hit/20 hover:text-hit active:scale-90 transition-all font-black text-base cursor-pointer border border-border"
+                      disabled={isLoadingStats || line === null}
+                      onClick={() => setLine(prev => prev !== null ? Math.max(0.5, Number((prev - 0.5).toFixed(1))) : null)}
+                      className={`w-9 h-9 flex items-center justify-center rounded-lg bg-secondary text-foreground hover:bg-hit/20 hover:text-hit active:scale-90 transition-all font-black text-base border border-border outline-none focus:outline-none select-none ${
+                        isLoadingStats || line === null ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
+                      }`}
                       title="Restar 0.5"
                     >
                       <Minus className="w-4 h-4" />
                     </button>
 
-                    <input 
-                      type="number" 
-                      step="0.5"
-                      value={line}
-                      onChange={(e) => setLine(parseFloat(e.target.value) || 0)}
-                      className="w-16 sm:w-20 bg-card border border-border/90 rounded-lg py-1.5 text-center text-foreground text-base sm:text-lg font-black focus:outline-none focus:ring-2 focus:ring-hit focus:border-transparent transition-all"
-                    />
+                    {isLoadingStats || line === null ? (
+                      <div className="w-16 sm:w-20 h-10 bg-card border border-border/90 rounded-lg flex items-center justify-center">
+                        <span className="text-muted-foreground font-black text-sm animate-pulse">--.-</span>
+                      </div>
+                    ) : (
+                      <input 
+                        type="number" 
+                        step="0.5"
+                        value={line}
+                        onChange={(e) => setLine(parseFloat(e.target.value) || 0)}
+                        className="w-16 sm:w-20 bg-card border border-border/90 rounded-lg py-1.5 text-center text-foreground text-base sm:text-lg font-black focus:outline-none focus:ring-2 focus:ring-hit focus:border-transparent transition-all outline-none"
+                      />
+                    )}
 
                     <button
                       type="button"
-                      onClick={() => setLine(prev => Number((prev + 0.5).toFixed(1)))}
-                      className="w-9 h-9 flex items-center justify-center rounded-lg bg-secondary text-foreground hover:bg-hit/20 hover:text-hit active:scale-90 transition-all font-black text-base cursor-pointer border border-border"
+                      disabled={isLoadingStats || line === null}
+                      onClick={() => setLine(prev => prev !== null ? Number((prev + 0.5).toFixed(1)) : null)}
+                      className={`w-9 h-9 flex items-center justify-center rounded-lg bg-secondary text-foreground hover:bg-hit/20 hover:text-hit active:scale-90 transition-all font-black text-base border border-border outline-none focus:outline-none select-none ${
+                        isLoadingStats || line === null ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
+                      }`}
                       title="Sumar 0.5"
                     >
                       <Plus className="w-4 h-4" />
@@ -392,7 +407,7 @@ export default function Home() {
                   <StatChart 
                     data={displayedGames} 
                     statKey={statKey} 
-                    line={line} 
+                    line={line ?? 0.5} 
                     avg={statsAvg.avgNum} 
                   />
 
@@ -409,7 +424,7 @@ export default function Home() {
                     <div className="bg-card/90 border border-border/80 rounded-2xl p-4 sm:p-5 shadow-sm">
                       <div className="flex items-center gap-1.5 mb-1 text-hit">
                         <Activity className="w-4 h-4" />
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Hit Rate (&gt;{line})</span>
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Hit Rate (&gt;{line !== null ? line : '--'})</span>
                       </div>
                       <p className={`text-2xl sm:text-3xl font-black ${
                         statsAvg.hitRate >= 60 ? 'text-hit' : statsAvg.hitRate >= 40 ? 'text-yellow-400' : 'text-miss'
@@ -422,7 +437,7 @@ export default function Home() {
                         <Activity className="w-4 h-4" />
                         <span className="text-[11px] font-bold uppercase tracking-wider">Línea Actual</span>
                       </div>
-                      <p className="text-2xl sm:text-3xl font-black text-foreground">{line.toFixed(1)}</p>
+                      <p className="text-2xl sm:text-3xl font-black text-foreground">{line !== null ? line.toFixed(1) : '--.-'}</p>
                       <p className="text-[10px] text-muted-foreground mt-0.5">{statKey.replace(/_/g, '+').toUpperCase()}</p>
                     </div>
 

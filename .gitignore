@@ -35,12 +35,20 @@ Thumbs.db
 # Backend logs
 *.log
 
+# GitHub Workflows
+.github/
+
 # Coverage
 .coverage
 htmlcov/
 
-# Backend tests (temporales)
+# Tests
+backend/tests/
+tests/
+**/tests/
 backend/test_*.py
+test_*.py
+*_test.py
 
 # Documentation
 agent.md
