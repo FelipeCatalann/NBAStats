@@ -38,8 +38,25 @@
   --miss-red: 348 83% 47%;
 }
 
-* {
+*, *::before, *::after {
   border-color: hsl(var(--border));
+  -webkit-tap-highlight-color: transparent;
+}
+
+*:focus,
+*:focus-visible {
+  outline: none;
+}
+
+button:focus,
+button:focus-visible,
+a:focus,
+a:focus-visible,
+svg,
+svg:focus,
+svg *:focus {
+  outline: none !important;
+  -webkit-tap-highlight-color: transparent !important;
 }
 
 body {

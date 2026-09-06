@@ -139,10 +139,11 @@ export default function Home() {
       const avg = sum / displayedGames.length;
       setLine(getPropLine(avg));
     }
-  }, [selectedPlayer?.id, statKey, range, location]);
+  }, [playerStats, statKey, range, location]);
 
   const handleSelectPlayer = (player: {id: number, name: string}) => {
     setStatKey(trendingStat);
+    setPlayerStats([]);
     setSelectedPlayer(player);
   };
 
@@ -299,7 +300,7 @@ export default function Home() {
                     <button
                       type="button"
                       onClick={() => setLine(prev => Math.max(0.5, Number((prev - 0.5).toFixed(1))))}
-                      className="w-9 h-9 flex items-center justify-center rounded-lg bg-secondary text-foreground hover:bg-hit/20 hover:text-hit active:scale-90 transition-all font-black text-base cursor-pointer border border-border"
+                      className="w-9 h-9 flex items-center justify-center rounded-lg bg-secondary text-foreground hover:bg-hit/20 hover:text-hit active:scale-90 transition-all font-black text-base cursor-pointer border border-border outline-none focus:outline-none select-none"
                       title="Restar 0.5"
                     >
                       <Minus className="w-4 h-4" />
@@ -310,13 +311,13 @@ export default function Home() {
                       step="0.5"
                       value={line}
                       onChange={(e) => setLine(parseFloat(e.target.value) || 0)}
-                      className="w-16 sm:w-20 bg-card border border-border/90 rounded-lg py-1.5 text-center text-foreground text-base sm:text-lg font-black focus:outline-none focus:ring-2 focus:ring-hit focus:border-transparent transition-all"
+                      className="w-16 sm:w-20 bg-card border border-border/90 rounded-lg py-1.5 text-center text-foreground text-base sm:text-lg font-black focus:outline-none focus:ring-2 focus:ring-hit focus:border-transparent transition-all outline-none"
                     />
 
                     <button
                       type="button"
                       onClick={() => setLine(prev => Number((prev + 0.5).toFixed(1)))}
-                      className="w-9 h-9 flex items-center justify-center rounded-lg bg-secondary text-foreground hover:bg-hit/20 hover:text-hit active:scale-90 transition-all font-black text-base cursor-pointer border border-border"
+                      className="w-9 h-9 flex items-center justify-center rounded-lg bg-secondary text-foreground hover:bg-hit/20 hover:text-hit active:scale-90 transition-all font-black text-base cursor-pointer border border-border outline-none focus:outline-none select-none"
                       title="Sumar 0.5"
                     >
                       <Plus className="w-4 h-4" />

@@ -128,7 +128,7 @@ export default function StatChart({ data, statKey, line, avg }: StatChartProps) 
             <button
               type="button"
               onClick={() => setSelectedGame(null)}
-              className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
+              className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer outline-none focus:outline-none select-none"
               title="Cerrar detalle"
             >
               <X className="w-4 h-4" />
@@ -199,7 +199,7 @@ export default function StatChart({ data, statKey, line, avg }: StatChartProps) 
               radius={[5, 5, 0, 0]} 
               barSize={barSize}
               onClick={handleBarClick}
-              className="cursor-pointer"
+              className="cursor-pointer outline-none select-none"
             >
               {chartData.map((entry) => {
                 const isSelected = selectedGame?.id === entry.id;
@@ -207,10 +207,10 @@ export default function StatChart({ data, statKey, line, avg }: StatChartProps) 
                   <Cell 
                     key={entry.id} 
                     fill={entry.isHit ? 'hsl(var(--hit-green))' : 'hsl(var(--miss-red))'} 
-                    opacity={selectedGame ? (isSelected ? 1 : 0.4) : 1}
-                    stroke={isSelected ? '#ffffff' : 'transparent'}
-                    strokeWidth={isSelected ? 2 : 0}
-                    className="cursor-pointer transition-opacity duration-150"
+                    opacity={selectedGame ? (isSelected ? 1 : 0.35) : 1}
+                    stroke="none"
+                    strokeWidth={0}
+                    className="cursor-pointer transition-opacity duration-150 outline-none select-none"
                   />
                 );
               })}
