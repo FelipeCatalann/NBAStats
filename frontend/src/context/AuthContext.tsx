@@ -118,6 +118,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     async function initSession() {
       try {
+        if (typeof window !== 'undefined') {
+          const url = new URL(window.location.href);
+          const oauthError = url.searchParams.get('error_description') || url.searchParams.get('error');
+          if (oauthError) {
+            console.error('Error de OAuth recibido:', oauthError);
+            url.searchParams.delete('error');
+            url.searchParams.delete('error_description');
+            url.searchParams.delete('error_code');
+            window.history.replaceState({}, '', url.pathname + (url.search ? url.search : '') + url.hash);
+          }
+
+          const code = url.searchParams.get('code');
+          if (code) {
+            const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+            if (exchangeError) {
+              console.error('Error al intercambiar código PKCE:', exchangeError.message);
+            }
+            url.searchParams.delete('code');
+            url.searchParams.delete('type');
+            window.history.replaceState({}, '', url.pathname + (url.search ? url.search : '') + url.hash);
+          }
+        }
+
         const { data: { session: initialSession }, error } = await supabase.auth.getSession();
         if (error) {
           console.warn('Aviso al recuperar sesión inicial:', error.message);
@@ -129,6 +152,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (initialSession?.user) {
             await fetchProfile(initialSession.user.id, initialSession.user);
             loadSavedPlayers(initialSession.user);
+            setIsAuthModalOpen(false);
           }
         }
       } catch (e) {
@@ -152,6 +176,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (currentSession?.user) {
           await fetchProfile(currentSession.user.id, currentSession.user);
           loadSavedPlayers(currentSession.user);
+          setIsAuthModalOpen(false);
         } else {
           setProfile(null);
           setSavedPlayers([]);
