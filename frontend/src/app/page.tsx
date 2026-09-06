@@ -11,9 +11,12 @@ import MetaBar from "@/components/MetaBar";
 import TopPicks from "@/components/TopPicks";
 import LeadersStrip from "@/components/LeadersStrip";
 import UserMenu from "@/components/UserMenu";
-import { Loader2, TrendingUp, ArrowLeft, BarChart3, Activity, Bell, Bookmark, Plus, Minus, ChevronRight, AlertCircle, RefreshCcw } from 'lucide-react';
+import SavedPlayersModal from "@/components/SavedPlayersModal";
+import { useAuth } from "@/context/AuthContext";
+import { Loader2, TrendingUp, ArrowLeft, BarChart3, Activity, Plus, Minus, ChevronRight, AlertCircle, RefreshCcw } from 'lucide-react';
 
 export default function Home() {
+  const { isPlayerSaved, toggleSavePlayer } = useAuth();
   const [selectedPlayer, setSelectedPlayer] = useState<{id: number, name: string} | null>(null);
   const [playerStats, setPlayerStats] = useState<any[]>([]);
   const [isLoadingStats, setIsLoadingStats] = useState(false);
@@ -175,14 +178,7 @@ export default function Home() {
             <PlayerSearch onSelectPlayer={handleSelectPlayer} />
           </div>
 
-          <div className="flex items-center gap-2">
-            <button className="relative w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/80 transition-all duration-200 group">
-              <Bell className="w-5 h-5" />
-              <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-miss rounded-full text-[8px] font-black text-white flex items-center justify-center">3</span>
-            </button>
-            <button className="w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/80 transition-all duration-200">
-              <Bookmark className="w-5 h-5" />
-            </button>
+          <div className="flex items-center shrink-0">
             <UserMenu />
           </div>
         </div>
@@ -251,6 +247,8 @@ export default function Home() {
               team="NBA" 
               position="Player" 
               imageUrl={`https://cdn.nba.com/headshots/nba/latest/1040x760/${selectedPlayer.id}.png`}
+              isSaved={isPlayerSaved(selectedPlayer.id)}
+              onToggleSave={() => toggleSavePlayer(selectedPlayer)}
             />
 
             {/* Sticky/Prominent Stat Selector DIRECTLY ABOVE CHART */}
@@ -514,6 +512,8 @@ export default function Home() {
           </div>
         </div>
       </footer>
+      {/* Modal de Jugadores Guardados */}
+      <SavedPlayersModal onSelectPlayer={handleSelectPlayer} />
     </main>
   );
 }

@@ -14,6 +14,13 @@ export interface UserProfile {
   updated_at?: string;
 }
 
+export interface SavedPlayer {
+  id: number;
+  name: string;
+  team?: string;
+  addedAt?: string;
+}
+
 interface AuthContextType {
   user: User | null;
   profile: UserProfile | null;
@@ -21,10 +28,16 @@ interface AuthContextType {
   isLoading: boolean;
   isAuthModalOpen: boolean;
   isUsernameModalOpen: boolean;
+  isSavedModalOpen: boolean;
+  savedPlayers: SavedPlayer[];
   openAuthModal: () => void;
   closeAuthModal: () => void;
   openUsernameModal: () => void;
   closeUsernameModal: () => void;
+  openSavedModal: () => void;
+  closeSavedModal: () => void;
+  toggleSavePlayer: (player: { id: number; name: string; team?: string }) => Promise<void>;
+  isPlayerSaved: (id: number) => boolean;
   signInWithGoogle: () => Promise<{ error: Error | null }>;
   sendEmailOtp: (email: string) => Promise<{ error: Error | null }>;
   verifyEmailOtp: (email: string, token: string) => Promise<{ error: Error | null }>;
@@ -42,6 +55,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isUsernameModalOpen, setIsUsernameModalOpen] = useState(false);
+  const [isSavedModalOpen, setIsSavedModalOpen] = useState(false);
+  const [savedPlayers, setSavedPlayers] = useState<SavedPlayer[]>([]);
+
+  // Cargar jugadores guardados desde metadata o localStorage
+  const loadSavedPlayers = useCallback((currentUser: User | null) => {
+    if (!currentUser) {
+      setSavedPlayers([]);
+      return;
+    }
+    try {
+      const metaSaved: SavedPlayer[] = currentUser.user_metadata?.saved_players || [];
+      if (Array.isArray(metaSaved) && metaSaved.length > 0) {
+        setSavedPlayers(metaSaved);
+        if (typeof window !== 'undefined') {
+          localStorage.setItem(`nba_saved_${currentUser.id}`, JSON.stringify(metaSaved));
+        }
+        return;
+      }
+      if (typeof window !== 'undefined') {
+        const local = localStorage.getItem(`nba_saved_${currentUser.id}`);
+        if (local) {
+          setSavedPlayers(JSON.parse(local));
+        }
+      }
+    } catch (e) {
+      console.error('Error al cargar jugadores guardados:', e);
+    }
+  }, []);
 
   // Cargar perfil desde la base de datos
   const fetchProfile = useCallback(async (userId: string, currentUser?: User) => {
@@ -65,7 +106,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setProfile({
           id: userId,
           username: emailPrefix,
-          full_name: rawMeta.full_name || rawMeta.name || emailPrefix,
+          full_name: null,
           avatar_url: rawMeta.avatar_url || rawMeta.picture || null,
           email: currentUser.email || null,
         });
@@ -91,6 +132,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setUser(initialSession?.user ?? null);
           if (initialSession?.user) {
             await fetchProfile(initialSession.user.id, initialSession.user);
+            loadSavedPlayers(initialSession.user);
           }
         }
       } catch (e) {
@@ -113,8 +155,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (currentSession?.user) {
           await fetchProfile(currentSession.user.id, currentSession.user);
+          loadSavedPlayers(currentSession.user);
         } else {
           setProfile(null);
+          setSavedPlayers([]);
         }
 
         setIsLoading(false);
@@ -125,12 +169,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       mounted = false;
       subscription.unsubscribe();
     };
-  }, [fetchProfile]);
+  }, [fetchProfile, loadSavedPlayers]);
 
   const openAuthModal = () => setIsAuthModalOpen(true);
   const closeAuthModal = () => setIsAuthModalOpen(false);
   const openUsernameModal = () => setIsUsernameModalOpen(true);
   const closeUsernameModal = () => setIsUsernameModalOpen(false);
+  const openSavedModal = () => setIsSavedModalOpen(true);
+  const closeSavedModal = () => setIsSavedModalOpen(false);
+
+  // Alternar guardado de jugador
+  const toggleSavePlayer = async (player: { id: number; name: string; team?: string }) => {
+    if (!user) {
+      openAuthModal();
+      return;
+    }
+
+    const exists = savedPlayers.some((p) => p.id === player.id);
+    let updated: SavedPlayer[];
+    if (exists) {
+      updated = savedPlayers.filter((p) => p.id !== player.id);
+    } else {
+      const newEntry: SavedPlayer = {
+        id: player.id,
+        name: player.name,
+        team: player.team || 'NBA',
+        addedAt: new Date().toISOString(),
+      };
+      updated = [newEntry, ...savedPlayers];
+    }
+
+    setSavedPlayers(updated);
+    try {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(`nba_saved_${user.id}`, JSON.stringify(updated));
+      }
+      await supabase.auth.updateUser({
+        data: { saved_players: updated },
+      });
+    } catch (err) {
+      console.error('Error al sincronizar jugador guardado:', err);
+    }
+  };
+
+  const isPlayerSaved = (id: number) => {
+    return savedPlayers.some((p) => p.id === id);
+  };
 
   // Iniciar sesión con Google OAuth
   const signInWithGoogle = async () => {
@@ -203,6 +287,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(null);
       setSession(null);
       setProfile(null);
+      setSavedPlayers([]);
     } catch (err) {
       console.error('Error al cerrar sesión:', err);
     }
@@ -240,7 +325,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .upsert({
           id: user.id,
           username: clean,
-          full_name: profile?.full_name || user.user_metadata?.full_name || clean,
+          full_name: null,
           avatar_url: profile?.avatar_url || user.user_metadata?.avatar_url || '',
           email: user.email,
           updated_at: new Date().toISOString(),
@@ -271,10 +356,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         isAuthModalOpen,
         isUsernameModalOpen,
+        isSavedModalOpen,
+        savedPlayers,
         openAuthModal,
         closeAuthModal,
         openUsernameModal,
         closeUsernameModal,
+        openSavedModal,
+        closeSavedModal,
+        toggleSavePlayer,
+        isPlayerSaved,
         signInWithGoogle,
         sendEmailOtp,
         verifyEmailOtp,

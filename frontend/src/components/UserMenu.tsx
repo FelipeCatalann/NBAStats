@@ -2,11 +2,11 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import { User, LogIn, LogOut, ShieldCheck, FileText, AtSign, ChevronDown } from 'lucide-react';
+import { User, LogIn, LogOut, ShieldCheck, FileText, AtSign, ChevronDown, Bookmark } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
 export default function UserMenu() {
-  const { user, profile, isLoading, openAuthModal, openUsernameModal, signOut } = useAuth();
+  const { user, profile, isLoading, openAuthModal, openUsernameModal, openSavedModal, savedPlayers, signOut } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -108,6 +108,22 @@ export default function UserMenu() {
 
           {/* Opciones de Perfil */}
           <div className="py-1.5 space-y-0.5">
+            <button
+              onClick={() => {
+                setIsOpen(false);
+                openSavedModal();
+              }}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-foreground hover:bg-secondary/80 transition-colors text-left cursor-pointer group"
+            >
+              <div className="flex items-center gap-2.5">
+                <Bookmark className="w-4 h-4 text-hit fill-hit/20 group-hover:fill-hit transition-colors" />
+                <span>Jugadores Guardados</span>
+              </div>
+              <span className="text-[10px] font-bold text-hit bg-hit/10 px-2 py-0.5 rounded-full border border-hit/30">
+                {savedPlayers.length}
+              </span>
+            </button>
+
             <button
               onClick={() => {
                 setIsOpen(false);
