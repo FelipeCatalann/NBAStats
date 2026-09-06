@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import PlayerSearch from "@/components/PlayerSearch";
 import PlayerCard from "@/components/PlayerCard";
 import StatChart from "@/components/StatChart";
@@ -9,6 +10,7 @@ import TrendingGrid from "@/components/TrendingGrid";
 import MetaBar from "@/components/MetaBar";
 import TopPicks from "@/components/TopPicks";
 import LeadersStrip from "@/components/LeadersStrip";
+import UserMenu from "@/components/UserMenu";
 import { Loader2, TrendingUp, ArrowLeft, BarChart3, Activity, Bell, Bookmark, Plus, Minus, ChevronRight, AlertCircle, RefreshCcw } from 'lucide-react';
 
 export default function Home() {
@@ -173,14 +175,15 @@ export default function Home() {
             <PlayerSearch onSelectPlayer={handleSelectPlayer} />
           </div>
 
-          <div className="flex items-center gap-1">
-            <button className="relative w-9 h-9 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/80 transition-all duration-200 group">
+          <div className="flex items-center gap-2">
+            <button className="relative w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/80 transition-all duration-200 group">
               <Bell className="w-5 h-5" />
               <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-miss rounded-full text-[8px] font-black text-white flex items-center justify-center">3</span>
             </button>
-            <button className="w-9 h-9 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/80 transition-all duration-200">
+            <button className="w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/80 transition-all duration-200">
               <Bookmark className="w-5 h-5" />
             </button>
+            <UserMenu />
           </div>
         </div>
       </header>
@@ -496,6 +499,21 @@ export default function Home() {
           </div>
         )}
       </div>
+
+      {/* Footer */}
+      <footer className="mt-16 border-t border-border/40 py-8 text-center text-xs text-muted-foreground">
+        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <p>© {new Date().getFullYear()} NBA Stats Feliwestt. Todos los derechos reservados.</p>
+          <div className="flex items-center gap-6">
+            <Link href="/privacy" className="hover:text-foreground transition-colors font-medium">
+              Política de Privacidad
+            </Link>
+            <Link href="/terms" className="hover:text-foreground transition-colors font-medium">
+              Condiciones del Servicio
+            </Link>
+          </div>
+        </div>
+      </footer>
     </main>
   );
 }
