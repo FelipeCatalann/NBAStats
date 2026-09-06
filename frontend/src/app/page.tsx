@@ -10,6 +10,7 @@ import TrendingGrid from "@/components/TrendingGrid";
 import MetaBar from "@/components/MetaBar";
 import TopPicks from "@/components/TopPicks";
 import LeadersStrip from "@/components/LeadersStrip";
+import UserMenu from "@/components/UserMenu";
 import { Loader2, TrendingUp, ArrowLeft, BarChart3, Activity, Bell, Bookmark, Plus, Minus, ChevronRight, AlertCircle, RefreshCcw } from 'lucide-react';
 
 export default function Home() {
@@ -174,14 +175,15 @@ export default function Home() {
             <PlayerSearch onSelectPlayer={handleSelectPlayer} />
           </div>
 
-          <div className="flex items-center gap-1">
-            <button className="relative w-9 h-9 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/80 transition-all duration-200 group">
+          <div className="flex items-center gap-2">
+            <button className="relative w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/80 transition-all duration-200 group">
               <Bell className="w-5 h-5" />
               <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-miss rounded-full text-[8px] font-black text-white flex items-center justify-center">3</span>
             </button>
-            <button className="w-9 h-9 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/80 transition-all duration-200">
+            <button className="w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/80 transition-all duration-200">
               <Bookmark className="w-5 h-5" />
             </button>
+            <UserMenu />
           </div>
         </div>
       </header>

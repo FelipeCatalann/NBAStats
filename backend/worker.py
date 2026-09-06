@@ -1,3 +1,4 @@
+import os
 import time
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -11,7 +12,7 @@ SAMPLES = [5, 10]
 LEADERS_LIMIT = 50
 GAME_LOG_LIMIT = 30
 TRENDING_LIMIT = 10
-WORKER_INTERVAL = 900  # 15 minutos
+WORKER_INTERVAL = int(os.getenv("WORKER_INTERVAL", "3600"))  # 1 hora por defecto (reduce 75% el uso de CPU y egress)
 
 def refresh_all():
     print("[Worker] Starting data refresh...", flush=True)
@@ -55,13 +56,25 @@ def refresh_all():
     print(f"[Worker] Saved {total_games} game logs for {len(all_player_ids)} players", flush=True)
 
     # Pre-computar trending para ALL players via DB
+    # OPTIMIZACIÓN EGRESS: Consultar DB una sola vez fuera del bucle (2 consultas en vez de 60)
+    try:
+        pool = nba_service.get_all_players_pool('all')
+        player_ids = [p["player_id"] for p in pool]
+        max_sample = max(SAMPLES)
+        print(f"[Worker] Fetching avgs and games for {len(player_ids)} players (1 single query each)...", flush=True)
+        db_avgs = db.get_player_avgs_batch(player_ids, 'Regular Season')
+        db_games_max = db.get_game_logs_batch(player_ids, limit=max_sample)
+    except Exception as e:
+        print(f"[Worker] Error fetching batch data for trending: {e}", flush=True)
+        db_avgs = {}
+        db_games_max = {}
+        pool = []
+
     for stat in STATS:
         for sample in SAMPLES:
             try:
-                pool = nba_service.get_all_players_pool('all')
-                player_ids = [p["player_id"] for p in pool]
-                db_avgs = db.get_player_avgs_batch(player_ids, 'Regular Season')
-                db_games = db.get_game_logs_batch(player_ids, limit=sample)
+                # Filtrar en memoria RAM sin volver a llamar a la base de datos
+                db_games = {pid: games[:sample] for pid, games in db_games_max.items()}
 
                 leaders_for_trending = []
                 for p in pool:
