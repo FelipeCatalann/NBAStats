@@ -336,7 +336,7 @@ export default function AuthModal() {
                     onChange={(e) => handleOtpChange(index, e.target.value)}
                     onKeyDown={(e) => handleOtpKeyDown(index, e)}
                     onPaste={handleOtpPaste}
-                    className="w-full h-12 sm:h-14 text-center text-xl sm:text-2xl font-black rounded-xl bg-secondary/80 border border-border focus:border-hit focus:ring-2 focus:ring-hit/40 outline-none text-foreground transition-all"
+                    className="w-full h-12 sm:h-14 text-center text-xl sm:text-2xl font-black rounded-xl bg-white text-black border border-gray-300 focus:border-hit focus:ring-2 focus:ring-hit/40 outline-none transition-all shadow-inner"
                   />
                 ))}
               </div>
